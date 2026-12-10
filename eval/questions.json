@@ -1,0 +1,323 @@
+[
+  {
+    "id": 1,
+    "type": "regular",
+    "question": "מה ההכנסה הממוצעת להזמנה בשנת 2021?",
+    "expected": [
+      [
+        29123.63
+      ]
+    ],
+    "reference_sql": [
+      "SELECT ROUND(SUM(d.UnitPrice * d.Quantity * (1 - d.Discount)) / COUNT(DISTINCT o.OrderID), 2) AS avg_order_revenue",
+      "FROM Orders o",
+      "JOIN \"Order Details\" d ON o.OrderID = d.OrderID",
+      "WHERE o.OrderDate >= '2021-01-01' AND o.OrderDate < '2022-01-01'"
+    ]
+  },
+  {
+    "id": 2,
+    "type": "regular",
+    "question": "מהן חמש המדינות של לקוחות עם הכי הרבה הזמנות?",
+    "expected": [
+      [
+        2280
+      ],
+      [
+        1909
+      ],
+      [
+        1895
+      ],
+      [
+        1659
+      ],
+      [
+        1234
+      ]
+    ],
+    "reference_sql": [
+      "SELECT c.Country, COUNT(*) AS orders_count",
+      "FROM Orders o",
+      "JOIN Customers c ON o.CustomerID = c.CustomerID",
+      "GROUP BY c.Country",
+      "ORDER BY orders_count DESC",
+      "LIMIT 5"
+    ]
+  },
+  {
+    "id": 3,
+    "type": "regular",
+    "question": "איזו קטגוריית מוצרים הכניסה הכי הרבה כסף?",
+    "expected": [
+      [
+        "Beverages",
+        "משקאות"
+      ]
+    ],
+    "reference_sql": [
+      "SELECT c.CategoryName, ROUND(SUM(d.UnitPrice * d.Quantity * (1 - d.Discount)), 2) AS revenue",
+      "FROM \"Order Details\" d",
+      "JOIN Products p ON d.ProductID = p.ProductID",
+      "JOIN Categories c ON p.CategoryID = c.CategoryID",
+      "GROUP BY c.CategoryName",
+      "ORDER BY revenue DESC",
+      "LIMIT 1"
+    ]
+  },
+  {
+    "id": 4,
+    "type": "regular",
+    "question": "מי חמשת הלקוחות עם הכי הרבה הכנסות בכל התקופה?",
+    "expected": [
+      [
+        "B's Beverages"
+      ],
+      [
+        "Hungry Coyote Import Store"
+      ],
+      [
+        "Rancho grande"
+      ],
+      [
+        "Gourmet Lanchonetes"
+      ],
+      [
+        "Ana Trujillo Emparedados y helados"
+      ]
+    ],
+    "reference_sql": [
+      "SELECT c.CompanyName, ROUND(SUM(d.UnitPrice * d.Quantity * (1 - d.Discount)), 2) AS revenue",
+      "FROM Orders o",
+      "JOIN \"Order Details\" d ON o.OrderID = d.OrderID",
+      "JOIN Customers c ON o.CustomerID = c.CustomerID",
+      "GROUP BY c.CustomerID, c.CompanyName",
+      "ORDER BY revenue DESC",
+      "LIMIT 5"
+    ]
+  },
+  {
+    "id": 5,
+    "type": "regular",
+    "question": "כמה לקוחות רשומים במערכת?",
+    "expected": [
+      [
+        93
+      ]
+    ],
+    "reference_sql": [
+      "SELECT COUNT(*) AS customers_count",
+      "FROM Customers"
+    ]
+  },
+  {
+    "id": 6,
+    "type": "regular",
+    "question": "כמה הזמנות היו בשנת 2022?",
+    "expected": [
+      [
+        1352
+      ]
+    ],
+    "reference_sql": [
+      "SELECT COUNT(*) AS orders_count",
+      "FROM Orders",
+      "WHERE OrderDate >= '2022-01-01' AND OrderDate < '2023-01-01'"
+    ]
+  },
+  {
+    "id": 7,
+    "type": "regular",
+    "question": "מה היו ההכנסות בשנת 2022?",
+    "expected": [
+      [
+        39742066.18
+      ]
+    ],
+    "reference_sql": [
+      "SELECT ROUND(SUM(d.UnitPrice * d.Quantity * (1 - d.Discount)), 2) AS revenue",
+      "FROM Orders o",
+      "JOIN \"Order Details\" d ON o.OrderID = d.OrderID",
+      "WHERE o.OrderDate >= '2022-01-01' AND o.OrderDate < '2023-01-01'"
+    ]
+  },
+  {
+    "id": 8,
+    "type": "regular",
+    "question": "מהם חמשת המוצרים שנמכרו מהם הכי הרבה יחידות?",
+    "expected": [
+      [
+        "Louisiana Hot Spiced Okra"
+      ],
+      [
+        "Sir Rodney's Marmalade"
+      ],
+      [
+        "Teatime Chocolate Biscuits"
+      ],
+      [
+        "Sirop d'érable"
+      ],
+      [
+        "Gumbär Gummibärchen"
+      ]
+    ],
+    "reference_sql": [
+      "SELECT p.ProductName, SUM(d.Quantity) AS units_sold",
+      "FROM \"Order Details\" d",
+      "JOIN Products p ON d.ProductID = p.ProductID",
+      "GROUP BY p.ProductID, p.ProductName",
+      "ORDER BY units_sold DESC",
+      "LIMIT 5"
+    ]
+  },
+  {
+    "id": 9,
+    "type": "regular",
+    "question": "איזה עובד טיפל בהכי הרבה הזמנות?",
+    "expected": [
+      [
+        "Peacock",
+        "פיקוק"
+      ]
+    ],
+    "reference_sql": [
+      "SELECT e.FirstName, e.LastName, COUNT(*) AS orders_count",
+      "FROM Orders o",
+      "JOIN Employees e ON o.EmployeeID = e.EmployeeID",
+      "GROUP BY e.EmployeeID, e.FirstName, e.LastName",
+      "ORDER BY orders_count DESC",
+      "LIMIT 1"
+    ]
+  },
+  {
+    "id": 10,
+    "type": "regular",
+    "question": "מה ממוצע דמי המשלוח להזמנה?",
+    "expected": [
+      [
+        248.59
+      ]
+    ],
+    "reference_sql": [
+      "SELECT ROUND(AVG(Freight), 2) AS avg_freight",
+      "FROM Orders"
+    ]
+  },
+  {
+    "id": 11,
+    "type": "regular",
+    "question": "כמה מוצרים יש בכל קטגוריה?",
+    "expected": [
+      [
+        13
+      ],
+      [
+        12
+      ],
+      [
+        10
+      ],
+      [
+        7
+      ],
+      [
+        6
+      ],
+      [
+        5
+      ]
+    ],
+    "reference_sql": [
+      "SELECT c.CategoryName, COUNT(*) AS products_count",
+      "FROM Products p",
+      "JOIN Categories c ON p.CategoryID = c.CategoryID",
+      "GROUP BY c.CategoryName",
+      "ORDER BY products_count DESC, c.CategoryName"
+    ]
+  },
+  {
+    "id": 12,
+    "type": "regular",
+    "question": "כמה ספקים יש לנו מגרמניה?",
+    "expected": [
+      [
+        3
+      ]
+    ],
+    "reference_sql": [
+      "SELECT COUNT(*) AS suppliers_count",
+      "FROM Suppliers",
+      "WHERE Country = 'Germany'"
+    ]
+  },
+  {
+    "id": 13,
+    "type": "regular",
+    "question": "מהם חמשת המוצרים היקרים ביותר במחירון?",
+    "expected": [
+      [
+        263.5
+      ],
+      [
+        123.79
+      ],
+      [
+        97
+      ],
+      [
+        81
+      ],
+      [
+        62.5
+      ]
+    ],
+    "reference_sql": [
+      "SELECT ProductName, UnitPrice",
+      "FROM Products",
+      "ORDER BY UnitPrice DESC",
+      "LIMIT 5"
+    ]
+  },
+  {
+    "id": 14,
+    "type": "regular",
+    "question": "כמה מוצרים פעילים נמצאים במלאי נמוך מרמת ההזמנה מחדש?",
+    "expected": [
+      [
+        18
+      ]
+    ],
+    "reference_sql": [
+      "SELECT COUNT(*) AS low_stock_products",
+      "FROM Products",
+      "WHERE UnitsInStock < ReorderLevel AND Discontinued = '0'"
+    ]
+  },
+  {
+    "id": 15,
+    "type": "regular",
+    "question": "כמה הזמנות היו בכל שנה מ-2019 עד 2022?",
+    "expected": [
+      [
+        1362
+      ],
+      [
+        1376
+      ],
+      [
+        1420
+      ],
+      [
+        1352
+      ]
+    ],
+    "reference_sql": [
+      "SELECT strftime('%Y', OrderDate) AS year, COUNT(*) AS orders_count",
+      "FROM Orders",
+      "WHERE OrderDate >= '2019-01-01' AND OrderDate < '2023-01-01'",
+      "GROUP BY year",
+      "ORDER BY year"
+    ]
+  }
+]
