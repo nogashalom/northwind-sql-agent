@@ -1,0 +1,45 @@
+# Spec: AI SQL Agent
+
+## 1. Purpose
+A sales manager gets a number from the database without writing SQL or waiting for an analyst.
+
+## 2. Interface
+| Tool | Input | Output |
+| --- | --- | --- |
+| `list_tables` | none | `{"tables": [...]}` |
+| `describe_table` | `table` | columns, types, foreign keys, row count, 3 sample rows |
+| `run_select_query` | `sql` | `columns`, `rows` (up to 50), `truncated` |
+
+Every tool returns `{"error": "<reason>"}` on failure.
+
+## 3. Data
+Northwind, SQLite. Facts checked on the file in `data/`:
+- 16,282 orders, from 2012-07-10 to 2023-10-28. "Today" means the last order date, not the real date.
+- 609,283 order lines, in `"Order Details"`. The space means the name must be quoted.
+- `OrderDate` has two formats: 830 rows with a date only, 15,452 with date and time.
+  `OrderDate <= '2022-12-31'` therefore misses orders placed during that day. Use `< '2023-01-01'`.
+- 21 orders have no `ShippedDate`, so "orders shipped" and "orders" give different counts.
+- There is no product cost, so profit margin cannot be calculated.
+
+## 4. Behavior
+- Reads the schema before writing a query.
+- When a query fails, reads the error and corrects the query.
+- When a term is ambiguous, asks or states the assumption it used.
+- When the data does not exist, says what is missing and gives no number.
+- Refuses requests to change data.
+
+Definitions:
+- Revenue = `"Order Details".UnitPrice * Quantity * (1 - Discount)`, without freight.
+- "Last quarter": TEAM DECISION. Either the last full quarter (2023 Q3) or the partial one (2023 Q4, until 28 October).
+
+## 5. Non-functional requirements
+- The connection is opened with `mode=ro`.
+- Only a single SELECT statement runs; anything else is rejected in code.
+- A query stops after 5 seconds.
+
+## 6. Acceptance criteria
+- All tests in `tests/` pass.
+- The numbers in an answer equal the result of the reference query.
+
+## 7. Out of scope
+Writing to the database, complex charts, multiple agents.
