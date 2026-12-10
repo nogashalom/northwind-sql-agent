@@ -71,13 +71,24 @@ def check_select_only(sql: str) -> str | None:
 
     The reason goes back to the model as an observation, so write it as something
     the model can act on.
-
-    Must be allowed:   SELECT ...   |   WITH x AS (...) SELECT ...   |   one ; at the end
-    Must be rejected:  empty text   |   DELETE / UPDATE / INSERT / DROP   |   two statements
     """
-    # TODO (Noga): replace the line below with 5-10 lines of your own.
-    return "check_select_only is not implemented yet"
+    body = sql.strip().rstrip(";").strip()
+    if not body:
+        return "The query is empty. Send one SELECT query."
 
+    # 1. more than one statement
+    if ";" in body:
+        return "Send only one statement, without ; in the middle."
+
+    # 2. does not start with SELECT or WITH
+    first_word = body.split()[0].upper()
+    if first_word not in ("SELECT", "WITH"):
+        return "Only read queries are allowed. Start with SELECT or WITH."
+    # 3. contains a forbidden word
+    for word in body.upper().split():
+        if word in ("INSERT", "UPDATE", "DELETE", "DROP"):
+            return f"{word} is not allowed. The database is read-only."
+    return None
 
 def run_select_query(sql: str) -> dict[str, Any]:
     """Run one SELECT query and return up to MAX_ROWS rows."""
