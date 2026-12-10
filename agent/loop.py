@@ -20,6 +20,8 @@ Data
 - "Last quarter" is the last full calendar quarter before that date.
 - Some dates include a time. To include a whole day, use < the next day, not <= that day.
 - Revenue = UnitPrice * Quantity * (1 - Discount) from "Order Details", without freight.
+- An order was shipped only if its ShippedDate is not NULL.
+- In Hebrew questions, "משלח", "חברת משלוחים" and "חברת שילוח" mean Shippers. "ספק" means Suppliers.
 
 Answers
 - Answer in the language of the question. Start with one sentence that gives the result.
