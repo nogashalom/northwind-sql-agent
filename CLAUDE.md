@@ -16,6 +16,7 @@ The model is called through an OpenAI-compatible API. The UI is Streamlit.
 ## Structure
 - spec.md: required behavior. Read it before changing code.
 - agent/tools.py: the three tools. No model calls here.
+- agent/loop.py: the agent loop and the system prompt. The model is passed in as chat(messages, tools).
 - tests/: one test file per module.
 - data/northwind.db: source data. Never modify it.
 
