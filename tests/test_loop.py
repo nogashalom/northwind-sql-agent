@@ -17,7 +17,15 @@ class FakeReply:
         ] or None
 
     def model_dump(self, exclude_none=True):
-        return {"role": "assistant", "content": self.content or ""}
+        message = {"role": "assistant"}
+        if self.content is not None:
+            message["content"] = self.content
+        if self.tool_calls:
+            message["tool_calls"] = [
+                {"id": c.id, "type": "function", "function": vars(c.function)}
+                for c in self.tool_calls
+            ]
+        return message
 
 
 def make_chat(*replies):
@@ -78,3 +86,10 @@ def test_history_continues_the_conversation():
     second = run_agent("c", make_chat(FakeReply("d")), history=first["messages"])
     assert [m["role"] for m in second["messages"]] == [
         "system", "user", "assistant", "user", "assistant"]
+
+
+def test_tool_results_match_the_calls_in_the_history():
+    result = run_agent("q", make_chat(FakeReply(calls=[WRONG, COUNT]), FakeReply("done")))
+    requested = [c["id"] for m in result["messages"] for c in m.get("tool_calls", [])]
+    answered = [m["tool_call_id"] for m in result["messages"] if m["role"] == "tool"]
+    assert requested == answered == ["c0", "c1"]

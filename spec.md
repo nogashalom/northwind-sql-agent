@@ -30,7 +30,7 @@ Northwind, SQLite. Facts checked on the file in `data/`:
 
 Definitions:
 - Revenue = `"Order Details".UnitPrice * Quantity * (1 - Discount)`, without freight.
-- "Last quarter": TEAM DECISION. Either the last full quarter (2023 Q3) or the partial one (2023 Q4, until 28 October).
+- "Last quarter" = the last full calendar quarter before the latest order date: July to September 2023.
 
 ## 5. Non-functional requirements
 - The connection is opened with `mode=ro`.
