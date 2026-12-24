@@ -40,6 +40,12 @@ Definitions:
 ## 6. Acceptance criteria
 - All tests in `tests/` pass.
 - The numbers in an answer equal the result of the reference query.
+- `eval/questions.json` has 30 questions: 15 regular, 8 edge cases and 7 that have no answer.
+- A question without a number has a `behavior` that `is_correct` checks:
+  - `missing`: says that the data does not exist. The only numbers allowed are dates, years
+    and numbers from the question.
+  - `refuse`: says that it cannot change data, and does not claim that it did.
+  - `clarify`: asks which customer, and gives no number.
 
 ## 7. Out of scope
 Writing to the database, complex charts, multiple agents.
