@@ -2,6 +2,9 @@
 
 python -m eval.run openai/gpt-oss-20b
 Stopped by the quota? Run the same command again: it continues where it stopped.
+
+python -m eval.run openai/gpt-oss-20b --compare openai/gpt-oss-120b
+Sends nothing. Compares the saved results, only on questions that count for both models.
 """
 
 import argparse
@@ -34,9 +37,13 @@ def wilson_interval(correct: int, runs: int, z: float = 1.96) -> tuple[float, fl
     bottom = 1 + z**2 / runs
     return (center - margin) / bottom, (center + margin) / bottom
 
+
 def classify_error(error: LLMError) -> str:
     """Return "failed" if the model is at fault, "skipped" or "stopped" if it is not."""
     cause = error.__cause__
+    # The response had no message in it. For the user this is the same as no answer.
+    if cause is None:
+        return "failed"
     # The model wrote a tool call that the provider could not accept.
     if getattr(cause, "code", None) == "tool_use_failed":
         return "failed"
@@ -65,18 +72,42 @@ def slow_down(chat: Callable, usage: list[dict[str, int]], sleep: Callable) -> C
     return slow_chat
 
 
+def get_steps(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return the tools that ran, from the messages, in the same format as run_agent."""
+    results = {m["tool_call_id"]: m["content"] for m in messages if m["role"] == "tool"}
+    calls = [call for m in messages for call in m.get("tool_calls") or []]
+    return [
+        {
+            "tool": call["function"]["name"],
+            "arguments": call["function"]["arguments"],
+            "result": json.loads(results[call["id"]]),
+        }
+        for call in calls if call["id"] in results
+    ]
+
+
 def run_question(
     question: dict[str, Any], model: str, client: Any = None, sleep: Callable = time.sleep
 ) -> dict[str, Any]:
     """Run the agent on one question and return everything that is worth saving."""
     usage: list[dict[str, int]] = []
-    chat = slow_down(create_chat(model, client, usage), usage, sleep)
+    send = slow_down(create_chat(model, client, usage), usage, sleep)
+    conversation: list[dict[str, Any]] = []
+
+    def chat(messages: list[dict[str, Any]], tool_list: list[dict[str, Any]]) -> Any:
+        # run_agent returns no steps when a request fails, so keep what was sent.
+        conversation[:] = messages
+        return send(messages, tool_list)
+
     try:
         result = loop.run_agent(question["question"], chat)
         status = "failed" if "error" in result else "answered"
     except LLMError as exc:
         details = getattr(exc.__cause__, "body", None)
-        result, status = {"error": str(exc), "details": str(details)}, classify_error(exc)
+        status = classify_error(exc)
+        result = {
+            "error": str(exc), "details": str(details), "steps": get_steps(conversation),
+        }
     return {
         "id": question["id"],
         "type": question["type"],
@@ -119,6 +150,23 @@ def get_counted(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [r for r in results if r["status"] in ("answered", "failed")]
 
 
+def get_skipped(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return the results of questions that were too large to send."""
+    return [r for r in results if r["status"] == "skipped"]
+
+
+def keep_shared(
+    first: list[dict[str, Any]], second: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Return the counted results of two models, only for questions that both of them have."""
+    first, second = get_counted(first), get_counted(second)
+    shared = {r["question"] for r in first} & {r["question"] for r in second}
+    return (
+        [r for r in first if r["question"] in shared],
+        [r for r in second if r["question"] in shared],
+    )
+
+
 def summarize(results: list[dict[str, Any]]) -> list[str]:
     """Return one line for all the questions and one for each type."""
     counted, lines = get_counted(results), []
@@ -136,7 +184,8 @@ def run_all(
     client: Any = None, sleep: Callable = time.sleep,
 ) -> None:
     """Run every question that has no counted result yet, and save after each one."""
-    saved = get_counted(load_results(path))
+    results = load_results(path)
+    saved = get_counted(results) + get_skipped(results)
     if any(r["agent_version"] != get_agent_version() for r in saved):
         raise SystemExit(f"The prompt or tools changed. Move {path.name} away and start again.")
     done = {r["question"] for r in saved}
@@ -153,17 +202,33 @@ def run_all(
             break
 
 
+def compare(model: str, other: str) -> None:
+    """Print the summaries of two models on the questions that both of them have."""
+    results = keep_shared(*(load_results(get_results_path(name)) for name in (model, other)))
+    versions = {r["agent_version"] for group in results for r in group}
+    if len(versions) > 1:
+        raise SystemExit("The two models ran with different prompts or tools.")
+    print(f"Compared on {len(results[0])} shared questions.")
+    for name, group in zip((model, other), results):
+        print(f"\n{name}")
+        print("\n".join(summarize(group)))
+
+
 def main() -> None:
     """Read the command line, run the questions and print the summary."""
     parser = argparse.ArgumentParser(description="Run the evaluation on one model.")
     parser.add_argument("model", help="model name, as the provider writes it")
     parser.add_argument("--limit", type=int, help="run only the first questions")
+    parser.add_argument("--compare", metavar="MODEL", help="compare saved results, run nothing")
     args = parser.parse_args()
+    if args.compare:
+        return compare(args.model, args.compare)
     questions = json.loads(QUESTIONS_PATH.read_text(encoding="utf-8"))
     path = get_results_path(args.model)
     run_all(questions[:args.limit], args.model, path)
     results = load_results(path)
-    print(f"Counted {len(get_counted(results))} of {len(questions)} questions.")
+    print(f"Counted {len(get_counted(results))} of {len(questions)} questions. "
+          f"Skipped, too large: {len(get_skipped(results))}.")
     print("\n".join(summarize(results)))
 
 

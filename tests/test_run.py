@@ -2,9 +2,9 @@
 
 import pytest
 from openai import APIConnectionError, APIStatusError, BadRequestError, RateLimitError
+from test_llm import FakeClient, make_response
 
 from eval import run
-from test_llm import FakeClient, make_response
 
 MODEL = "some/model"
 USAGE = {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120}
@@ -64,6 +64,24 @@ def test_no_answer_after_the_step_limit_is_a_failure():
     assert result["status"] == "failed"
 
 
+def test_empty_response_is_a_failure_and_does_not_block_the_run(path):
+    empty = make_response("a")
+    empty.choices = []
+    results = run_all(path, empty, answer("29"))
+    assert [r["status"] for r in results] == ["failed", "answered"]
+
+
+def test_steps_before_an_error_are_saved():
+    sql = '{"sql": "SELECT COUNT(*) FROM Customers"}'
+    first = make_response(calls=[("a", "run_select_query", sql)], usage=USAGE)
+    second = make_response(calls=[("b", "no_such_tool", "{}")], usage=USAGE)
+    client = FakeClient(first, second, BAD_TOOL_CALL)
+    steps = run.run_question(Q1, MODEL, client, sleep=lambda seconds: None)["steps"]
+    assert [step["tool"] for step in steps] == ["run_select_query", "no_such_tool"]
+    assert steps[0]["arguments"] == sql
+    assert steps[0]["result"]["rows"] == [[93]]
+
+
 def test_answers_are_checked_and_saved_with_their_tokens(path):
     first, second = run_all(path, answer("93"), answer("30"))
     assert (first["correct"], second["correct"]) == (True, False)
@@ -81,6 +99,40 @@ def test_run_stops_at_the_quota_and_continues_later(path):
 def test_failure_of_the_model_does_not_stop_the_run(path):
     results = run_all(path, BAD_TOOL_CALL, answer("29"))
     assert [r["correct"] for r in run.get_counted(results)] == [False, True]
+
+
+def test_skipped_question_is_not_sent_again(path):
+    assert [r["status"] for r in run_all(path, TOO_LARGE, answer("29"))] == ["skipped", "answered"]
+    # No reply is prepared, so sending any question would fail.
+    assert len(run_all(path)) == 2
+
+
+def save_two_models(tmp_path, monkeypatch, version="same"):
+    """Save results where only question 1 counts for both models."""
+    monkeypatch.setattr(run, "RESULTS_FOLDER", tmp_path)
+    base = {"type": "regular", "agent_version": "same"}
+    for model, question, status, correct in [
+        ("a", "Q1", "answered", True), ("a", "Q2", "answered", True),
+        ("b", "Q1", "answered", False), ("b", "Q2", "skipped", False),
+    ]:
+        result = {**base, "question": question, "status": status, "correct": correct}
+        if model == "b":
+            result["agent_version"] = version
+        run.save_result(run.get_results_path(model), result)
+
+
+def test_models_are_compared_on_the_same_questions(tmp_path, monkeypatch, capsys):
+    save_two_models(tmp_path, monkeypatch)
+    run.compare("a", "b")
+    output = capsys.readouterr().out
+    assert "1 shared" in output
+    assert "all: 1/1" in output and "all: 0/1" in output
+
+
+def test_models_with_different_agents_are_not_compared(tmp_path, monkeypatch):
+    save_two_models(tmp_path, monkeypatch, version="changed")
+    with pytest.raises(SystemExit, match="different"):
+        run.compare("a", "b")
 
 
 def test_results_of_two_agent_versions_are_not_mixed(path, monkeypatch):
