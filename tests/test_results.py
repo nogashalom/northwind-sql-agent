@@ -52,6 +52,23 @@ def test_format_answer(text, expected):
     assert results.format_answer(text) == expected
 
 
+@pytest.mark.parametrize("image", [
+    "![x](https://example.com/?d=ALFKI)",
+    "![](https://example.com/a.png)",
+    "![x][1]",
+    "![1]",
+    "![two\nlines](https://example.com/a.png)",
+])
+def test_an_image_in_the_answer_is_removed(image):
+    shown = results.format_answer(f"לפני {image} אחרי")
+    assert shown == "לפני (תמונה הוסרה) אחרי"
+
+
+def test_a_link_and_an_exclamation_mark_stay():
+    text = "שלום! [קישור](https://example.com)"
+    assert results.format_answer(text) == text
+
+
 def test_last_successful_query_is_found():
     good = make_step("SELECT COUNT(*) FROM Orders")
     steps = [good, make_step("SELECT nope FROM Orders")]

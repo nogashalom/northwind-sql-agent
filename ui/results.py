@@ -38,6 +38,10 @@ STATUS_MESSAGES = {
 }
 
 
+# The browser loads an image by itself, so its address could carry data out of the app.
+_IMAGE = re.compile(r"!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])?")
+
+
 def get_models() -> list[str]:
     """Return the models to choose from: LLM_MODELS, separated by commas, or LLM_MODEL."""
     names = os.getenv("LLM_MODELS") or os.getenv("LLM_MODEL") or ""
@@ -56,6 +60,7 @@ def describe_error(error: Exception) -> str:
 
 def format_answer(text: str) -> str:
     """Make the model's text safe for Markdown and for right-to-left display."""
+    text = _IMAGE.sub("(תמונה הוסרה)", text)
     # A thin space between digits reverses the number in Hebrew text: 2 280 becomes 280 2.
     text = re.sub(r"(?<=\d)[\u00a0\u2007-\u2009\u202f](?=\d{3}(?!\d))", ",", text)
     return text.replace("$", r"\$")
