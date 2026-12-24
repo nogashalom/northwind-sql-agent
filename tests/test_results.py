@@ -37,6 +37,11 @@ def test_provider_errors_are_explained_in_hebrew(status, text):
     assert "English" not in results.describe_error(error)
 
 
+def test_empty_response_is_not_called_a_connection_problem():
+    message = results.describe_error(LLMError("The provider returned an empty response."))
+    assert "תשובה ריקה" in message
+
+
 def test_missing_setting_is_named():
     assert "LLM_API_KEY" in results.describe_error(ValueError("LLM_API_KEY is missing"))
 

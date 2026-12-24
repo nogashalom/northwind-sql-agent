@@ -170,6 +170,8 @@ def describe_error(error: Exception) -> str:
     """Return a message in Hebrew for an error raised by create_chat or chat."""
     if isinstance(error, ValueError):
         return f"חסרה הגדרה באפליקציה: {error}"
+    if error.__cause__ is None:
+        return "ספק המודל החזיר תשובה ריקה. נסו לשאול שוב."
     status = getattr(error.__cause__, "status_code", None)
     if status is None:
         return "לא הצלחנו להתחבר לספק המודל. נסו שוב בעוד רגע."
