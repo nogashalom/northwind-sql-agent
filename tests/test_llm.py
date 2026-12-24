@@ -3,8 +3,13 @@
 import copy
 import inspect
 import json
+import os
+import shutil
+import subprocess
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -95,6 +100,21 @@ def test_client_names_the_missing_setting(settings, monkeypatch, name):
     monkeypatch.delenv(name)
     with pytest.raises(ValueError, match=name):
         create_client()
+
+
+def test_settings_are_read_from_the_env_file(tmp_path):
+    """Run a copy in its own folder, so the real .env is never read or changed."""
+    (tmp_path / "agent").mkdir()
+    source = Path(__file__).resolve().parent.parent / "agent" / "llm.py"
+    shutil.copy(source, tmp_path / "agent" / "llm.py")
+    (tmp_path / ".env").write_text("LLM_API_KEY=from-file\nLLM_BASE_URL=https://file.test/v1\n")
+    script = tmp_path / "main.py"
+    script.write_text("from agent.llm import create_client\nprint(create_client().api_key)")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("LLM_")}
+    result = subprocess.run(
+        [sys.executable, str(script)], env=env, capture_output=True, text=True, check=False
+    )
+    assert result.stdout.strip() == "from-file", result.stderr
 
 
 def test_missing_model_is_reported(settings, monkeypatch):

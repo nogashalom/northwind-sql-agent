@@ -4,6 +4,7 @@ import os
 from collections.abc import Callable
 from typing import Any
 
+from dotenv import load_dotenv
 from openai import (
     APIConnectionError,
     APIStatusError,
@@ -12,6 +13,9 @@ from openai import (
     OpenAIError,
     RateLimitError,
 )
+
+# Once, on import: a variable that is already set wins over the .env file.
+load_dotenv()
 
 TIMEOUT_SECONDS = 60
 
