@@ -42,12 +42,15 @@ def create_client(api_key: str | None = None, base_url: str | None = None) -> Op
 
 
 def create_chat(
-    model: str | None = None, client: Any = None
+    model: str | None = None,
+    client: Any = None,
+    usage: list[dict[str, int]] | None = None,
 ) -> Callable[[list[dict[str, Any]], list[dict[str, Any]]], Any]:
     """Return the chat(messages, tools) function that run_agent expects.
 
     The model name comes from LLM_MODEL if it is not passed, so replacing the model
-    is a change of settings and not of code.
+    is a change of settings and not of code. If a usage list is passed, the token
+    counts of every request are added to it.
     """
     model = _setting("LLM_MODEL", model)
     client = client or create_client()
@@ -69,6 +72,11 @@ def create_chat(
             raise LLMError(f"The provider rejected the request ({exc.status_code}).") from exc
         except OpenAIError as exc:
             raise LLMError("The model request failed.") from exc
+        if usage is not None and response.usage:
+            usage.append({
+                "prompt_tokens": response.usage.prompt_tokens,
+                "completion_tokens": response.usage.completion_tokens,
+            })
         return response.choices[0].message
 
     return chat

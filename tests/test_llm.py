@@ -22,7 +22,7 @@ from agent.loop import TOOLS, run_agent
 MESSAGES = [{"role": "user", "content": "hello"}]
 
 
-def make_response(content=None, calls=()):
+def make_response(content=None, calls=(), usage=None):
     """Build a response in the real format of the openai library."""
     tool_calls = [
         {"id": i, "type": "function", "function": {"name": n, "arguments": a}}
@@ -32,6 +32,7 @@ def make_response(content=None, calls=()):
     return ChatCompletion.model_validate({
         "id": "fake", "object": "chat.completion", "created": 0, "model": "fake",
         "choices": [{"index": 0, "finish_reason": "stop", "message": message}],
+        "usage": usage,
     })
 
 
@@ -135,6 +136,26 @@ def test_chat_sends_the_request_and_returns_the_message(settings):
     reply = create_chat("some-model", client)(MESSAGES, TOOLS)
     assert reply is response.choices[0].message
     assert client.sent == [{"model": "some-model", "messages": MESSAGES, "tools": TOOLS}]
+
+
+def test_token_usage_of_every_request_is_saved(settings):
+    first = {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120}
+    second = {"prompt_tokens": 150, "completion_tokens": 5, "total_tokens": 155}
+    replies = [make_response("a", usage=first), make_response("b", usage=second)]
+    usage = []
+    chat = create_chat(client=FakeClient(*replies), usage=usage)
+    assert chat(MESSAGES, TOOLS) is replies[0].choices[0].message
+    chat(MESSAGES, TOOLS)
+    assert usage == [
+        {"prompt_tokens": 100, "completion_tokens": 20},
+        {"prompt_tokens": 150, "completion_tokens": 5},
+    ]
+
+
+def test_missing_token_usage_is_not_invented(settings):
+    usage = []
+    create_chat(client=FakeClient(make_response("a")), usage=usage)(MESSAGES, TOOLS)
+    assert usage == []
 
 
 def test_default_model_comes_from_the_environment(settings):
