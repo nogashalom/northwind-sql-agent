@@ -45,7 +45,7 @@ def classify_error(error: LLMError) -> str:
     if cause is None:
         return "failed"
     # The model wrote a tool call that the provider could not accept.
-    if getattr(cause, "code", None) == "tool_use_failed":
+    if getattr(cause, "code", None) == "tool_use_failed" or "tool call" in str(cause).lower():
         return "failed"
     # One request is larger than the quota of a minute, so trying again will not help.
     if getattr(cause, "status_code", None) == 413:
