@@ -66,21 +66,25 @@ def load_csv(sql: str) -> dict[str, Any]:
     return results.export_csv(sql)
 
 
-def configure_columns(table: pd.DataFrame) -> dict[str, Any]:
-    """Return how to show each number column: 1,420 orders, but the year 2021."""
-    return {
-        name: st.column_config.NumberColumn(
-            format="localized" if results.has_separator(name) else "plain"
-        )
-        for name in table.select_dtypes("number").columns
-    }
+def configure_columns(table: pd.DataFrame, columns: list[str]) -> dict[str, Any]:
+    """Return how to show each column: a Hebrew header, and 1,420 orders but the year 2021."""
+    labels = results.make_unique([results.get_column_label(column) for column in columns])
+    config = {}
+    for name, column, label in zip(table.columns, columns, labels):
+        if pd.api.types.is_numeric_dtype(table[name]):
+            number_format = "localized" if results.has_separator(column) else "plain"
+            config[name] = st.column_config.NumberColumn(label, format=number_format)
+        else:
+            config[name] = st.column_config.Column(label)
+    return config
 
 
 def show_table(sql: str, result: dict[str, Any], key: str) -> None:
     """Show the rows of the last query, the CSV button and the SQL."""
     if result["rows"]:
         table = pd.DataFrame(result["rows"], columns=results.make_unique(result["columns"]))
-        st.dataframe(table, hide_index=True, column_config=configure_columns(table))
+        config = configure_columns(table, result["columns"])
+        st.dataframe(table, hide_index=True, column_config=config)
         if result["truncated"]:
             st.caption(f"מוצגות {tools.MAX_ROWS} השורות הראשונות בלבד.")
         export = load_csv(sql)

@@ -86,6 +86,16 @@ def test_table_shows_separators_in_quantities_but_not_in_years(app, model):
     assert "type_config" not in columns.get("CompanyName", {})
 
 
+def test_table_headers_are_in_hebrew_and_not_repeated(app, model):
+    sql = "SELECT 'a' AS CompanyName, 'b' AS CompanyName, 5 AS revenue"
+    model.replies = [reply(sql=sql), reply("תשובה")]
+    app.chat_input[0].set_value("שאלה").run()
+    assert not app.exception
+    columns = json.loads(app.dataframe[0].proto.columns)
+    labels = [columns[name]["label"] for name in app.dataframe[0].value.columns]
+    assert labels == ["שם חברה", "שם חברה (2)", "הכנסות"]
+
+
 def test_example_button_asks_its_question(app, model):
     model.replies = [reply("אין במסד עלות מוצר")]
     app.main.button[3].click().run()

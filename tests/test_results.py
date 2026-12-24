@@ -97,6 +97,24 @@ def test_only_quantities_get_a_thousands_separator(column, expected):
     assert results.has_separator(column) is expected
 
 
+@pytest.mark.parametrize("column, expected", [
+    ("Revenue", "הכנסות"),
+    ("total_revenue", "סך הכנסות"),
+    ("CompanyName", "שם חברה"),
+    ("orders_count", "מספר הזמנות"),
+    ("הכנסות", "הכנסות"),
+    ("something_else", "something_else"),
+])
+def test_known_columns_have_a_hebrew_label(column, expected):
+    assert results.get_column_label(column) == expected
+
+
+def test_every_database_column_has_a_hebrew_label():
+    for table in tools.list_tables()["tables"]:
+        for column in tools.describe_table(table)["columns"]:
+            assert results.get_column_label(column["name"]) != column["name"], column["name"]
+
+
 def test_csv_has_all_the_rows_and_not_only_50():
     export = results.export_csv("SELECT CustomerID, CompanyName FROM Customers")
     rows = list(csv.reader(io.StringIO(export["csv"].removeprefix("\ufeff"))))
