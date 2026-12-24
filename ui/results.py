@@ -42,6 +42,12 @@ STATUS_MESSAGES = {
 _IMAGE = re.compile(r"!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])?")
 
 
+# 2021 and order 10248 are names, not quantities. "orders_per_year" is a quantity.
+_YEAR_OR_ID = re.compile(
+    r"I[Dd]$|(?:^|_)id$|(?:^|_)(?<!per_)year$|(?<!Per)Year$|%Y|^שנה$|^מזהה"
+)
+
+
 def get_models() -> list[str]:
     """Return the models to choose from: LLM_MODELS, separated by commas, or LLM_MODEL."""
     names = os.getenv("LLM_MODELS") or os.getenv("LLM_MODEL") or ""
@@ -83,6 +89,11 @@ def make_unique(columns: list[str]) -> list[str]:
             name, number = f"{column} ({number})", number + 1
         unique.append(name)
     return unique
+
+
+def has_separator(column: str) -> bool:
+    """Return True for a quantity (1,420), and False for a year or an ID (2021)."""
+    return _YEAR_OR_ID.search(column) is None
 
 
 def export_csv(sql: str) -> dict[str, Any]:

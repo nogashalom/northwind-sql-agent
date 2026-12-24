@@ -66,11 +66,21 @@ def load_csv(sql: str) -> dict[str, Any]:
     return results.export_csv(sql)
 
 
+def configure_columns(table: pd.DataFrame) -> dict[str, Any]:
+    """Return how to show each number column: 1,420 orders, but the year 2021."""
+    return {
+        name: st.column_config.NumberColumn(
+            format="localized" if results.has_separator(name) else "plain"
+        )
+        for name in table.select_dtypes("number").columns
+    }
+
+
 def show_table(sql: str, result: dict[str, Any], key: str) -> None:
     """Show the rows of the last query, the CSV button and the SQL."""
     if result["rows"]:
         table = pd.DataFrame(result["rows"], columns=results.make_unique(result["columns"]))
-        st.dataframe(table, hide_index=True)
+        st.dataframe(table, hide_index=True, column_config=configure_columns(table))
         if result["truncated"]:
             st.caption(f"מוצגות {tools.MAX_ROWS} השורות הראשונות בלבד.")
         export = load_csv(sql)

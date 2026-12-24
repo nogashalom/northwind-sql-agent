@@ -81,6 +81,22 @@ def test_repeated_column_names_are_numbered():
     assert results.make_unique(["a", "a", "b", "a"]) == ["a", "a (2)", "b", "a (3)"]
 
 
+@pytest.mark.parametrize("column, expected", [
+    ("Revenue", True),
+    ("orders_count", True),
+    ("amount_paid", True),
+    ("orders_per_year", True),
+    ("OrderID", False),
+    ("customer_id", False),
+    ("year", False),
+    ("OrderYear", False),
+    ("CAST(strftime('%Y', OrderDate) AS INTEGER)", False),
+    ("שנה", False),
+])
+def test_only_quantities_get_a_thousands_separator(column, expected):
+    assert results.has_separator(column) is expected
+
+
 def test_csv_has_all_the_rows_and_not_only_50():
     export = results.export_csv("SELECT CustomerID, CompanyName FROM Customers")
     rows = list(csv.reader(io.StringIO(export["csv"].removeprefix("\ufeff"))))

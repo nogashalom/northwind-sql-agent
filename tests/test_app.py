@@ -75,6 +75,17 @@ def test_answer_shows_the_table_the_sql_and_the_steps(app, model):
     assert len(app.get("download_button")) == 1
 
 
+def test_table_shows_separators_in_quantities_but_not_in_years(app, model):
+    sql = "SELECT 2021 AS year, 41355549.74 AS revenue, 'abc' AS CompanyName"
+    model.replies = [reply(sql=sql), reply("תשובה")]
+    app.chat_input[0].set_value("שאלה").run()
+    assert not app.exception
+    columns = json.loads(app.dataframe[0].proto.columns)
+    assert columns["revenue"]["type_config"]["format"] == "localized"
+    assert columns["year"]["type_config"]["format"] == "plain"
+    assert "type_config" not in columns.get("CompanyName", {})
+
+
 def test_example_button_asks_its_question(app, model):
     model.replies = [reply("אין במסד עלות מוצר")]
     app.main.button[3].click().run()
