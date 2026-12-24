@@ -72,7 +72,8 @@ def configure_columns(table: pd.DataFrame, columns: list[str]) -> dict[str, Any]
     config = {}
     for name, column, label in zip(table.columns, columns, labels):
         if pd.api.types.is_numeric_dtype(table[name]):
-            number_format = "localized" if results.has_separator(column) else "plain"
+            # "plain" can show 2019 as 2019.0000000000002, so years and IDs use %d.
+            number_format = "localized" if results.has_separator(column) else "%d"
             config[name] = st.column_config.NumberColumn(label, format=number_format)
         else:
             config[name] = st.column_config.Column(label)

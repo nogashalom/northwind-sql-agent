@@ -82,7 +82,7 @@ def test_table_shows_separators_in_quantities_but_not_in_years(app, model):
     assert not app.exception
     columns = json.loads(app.dataframe[0].proto.columns)
     assert columns["revenue"]["type_config"]["format"] == "localized"
-    assert columns["year"]["type_config"]["format"] == "plain"
+    assert columns["year"]["type_config"]["format"] == "%d"
     assert "type_config" not in columns.get("CompanyName", {})
 
 
