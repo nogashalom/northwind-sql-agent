@@ -77,6 +77,8 @@ def create_chat(
                 "prompt_tokens": response.usage.prompt_tokens,
                 "completion_tokens": response.usage.completion_tokens,
             })
+        if not response.choices:
+            raise LLMError("The provider returned an empty response.")
         return response.choices[0].message
 
     return chat

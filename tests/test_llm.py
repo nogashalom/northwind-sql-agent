@@ -186,6 +186,13 @@ def test_other_library_errors_become_a_clear_message(settings):
         create_chat(client=client)(MESSAGES, TOOLS)
 
 
+def test_response_without_choices_becomes_a_clear_message(settings):
+    response = make_response("a")
+    response.choices = []
+    with pytest.raises(LLMError, match="empty"):
+        create_chat(client=FakeClient(response))(MESSAGES, TOOLS)
+
+
 def test_agent_answers_through_create_chat(settings):
     sql = json.dumps({"sql": "SELECT COUNT(*) FROM Customers"})
     client = FakeClient(
