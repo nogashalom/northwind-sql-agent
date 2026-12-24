@@ -24,8 +24,12 @@ Northwind, SQLite. Facts checked on the file in `data/`:
 ## 4. Behavior
 - Reads the schema before writing a query.
 - When a query fails, reads the error and corrects the query.
+- When a filter on a name, city or country gives 0 or no rows, checks the values in that
+  column, and uses one that means the same.
 - When a term is ambiguous, asks or states the assumption it used.
-- When the data does not exist, says what is missing and gives no number.
+- When the data does not exist, says what is missing and gives no number. It does not answer a
+  similar question instead.
+- Writes numbers in full, not as "1.2 million".
 - Refuses requests to change data.
 
 Definitions:
@@ -35,7 +39,7 @@ Definitions:
 ## 5. Non-functional requirements
 - The connection is opened with `mode=ro`.
 - Only a single SELECT statement runs; anything else is rejected in code.
-- A query stops after 5 seconds.
+- A query stops after 15 seconds, so a slow computer does not fail a correct query.
 
 ## 6. Acceptance criteria
 - All tests in `tests/` pass.
