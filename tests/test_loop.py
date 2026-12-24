@@ -93,3 +93,12 @@ def test_tool_results_match_the_calls_in_the_history():
     requested = [c["id"] for m in result["messages"] for c in m.get("tool_calls", [])]
     answered = [m["tool_call_id"] for m in result["messages"] if m["role"] == "tool"]
     assert requested == answered == ["c0", "c1"]
+
+
+def test_agent_recovers_after_sending_null_as_the_query():
+    empty = ("run_select_query", json.dumps({"sql": None}))
+    chat = make_chat(FakeReply(calls=[empty]), FakeReply(calls=[COUNT]), FakeReply("16,282"))
+    result = run_agent("How many orders?", chat)
+    assert result["answer"] == "16,282"
+    assert "error" in result["steps"][0]["result"]
+    assert result["steps"][1]["result"]["rows"] == [[16282]]

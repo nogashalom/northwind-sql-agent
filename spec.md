@@ -10,7 +10,7 @@ A sales manager gets a number from the database without writing SQL or waiting f
 | `describe_table` | `table` | columns, types, foreign keys, row count, 3 sample rows |
 | `run_select_query` | `sql` | `columns`, `rows` (up to 50), `truncated` |
 
-Every tool returns `{"error": "<reason>"}` on failure.
+Every tool returns `{"error": "<reason>"}` on failure, including when `sql` is not valid text (for example null).
 
 ## 3. Data
 Northwind, SQLite. Facts checked on the file in `data/`:
