@@ -27,6 +27,17 @@ Copy `.env.example` to `.env` and fill in the values. Never commit `.env`.
 | `LLM_API_KEY` | API key from the model provider |
 | `LLM_BASE_URL` | The provider's OpenAI-compatible address |
 | `LLM_MODEL` | Model name, as the provider writes it |
+| `LLM_MODELS` | Optional, for the app: the models to choose from, separated by commas. Without it, the app uses `LLM_MODEL` |
+
+## Run the app
+
+Fill in `.env` first, as explained above. Then run:
+
+```
+python -m streamlit run app.py
+```
+
+The app opens in the browser at http://localhost:8501. To stop it, press `Ctrl+C` in the terminal.
 
 ## Data
 
