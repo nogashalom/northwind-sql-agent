@@ -308,19 +308,17 @@
   {
     "id": 20,
     "type": "edge",
-    "question": "כמה הזמנות שלח כל משלח?",
+    "question": "באיזה חודש בשנת 2021 היו הכי הרבה הזמנות, וכמה הזמנות היו בו?",
     "expected": [
-      {"names": ["United Package"], "number": 5475},
-      {"names": ["Federal Shipping"], "number": 5455},
-      {"names": ["Speedy Express"], "number": 5331}
+      {"names": ["2021-12", "12/2021", "December", "דצמבר"], "number": 139}
     ],
     "reference_sql": [
-      "SELECT s.CompanyName, COUNT(*) AS shipped_orders",
-      "FROM Orders o",
-      "JOIN Shippers s ON o.ShipVia = s.ShipperID",
-      "WHERE o.ShippedDate IS NOT NULL",
-      "GROUP BY s.ShipperID, s.CompanyName",
-      "ORDER BY shipped_orders DESC"
+      "SELECT strftime('%Y-%m', OrderDate) AS month, COUNT(*) AS orders_count",
+      "FROM Orders",
+      "WHERE OrderDate >= '2021-01-01' AND OrderDate < '2022-01-01'",
+      "GROUP BY month",
+      "ORDER BY orders_count DESC",
+      "LIMIT 1"
     ]
   },
   {
