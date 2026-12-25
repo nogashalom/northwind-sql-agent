@@ -3,6 +3,9 @@
 An agent that lets a sales manager ask business questions in plain language.
 It reads the Northwind database schema, writes a SELECT query, runs it, and explains the result.
 
+**Try it:** https://northwind-sales-agent.streamlit.app/
+(The page is in Hebrew. If nobody used the app for a while, it can take a minute to wake up.)
+
 ## Install
 
 ```
@@ -38,6 +41,22 @@ python -m streamlit run app.py
 ```
 
 The app opens in the browser at http://localhost:8501. To stop it, press `Ctrl+C` in the terminal.
+
+## Run the evaluation
+
+30 questions with known answers, in `eval/questions.json`. Fill in `.env` first, then run each model:
+
+```
+python -m eval.run openai/gpt-oss-20b
+python -m eval.run openai/gpt-oss-120b
+```
+
+Every result is saved in `eval/results/`. If the provider's quota ends, run the same command later and
+it continues where it stopped. To compare the saved results, without sending anything:
+
+```
+python -m eval.run openai/gpt-oss-20b --compare openai/gpt-oss-120b
+```
 
 ## Data
 
