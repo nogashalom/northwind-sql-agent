@@ -46,6 +46,8 @@ Definitions:
     and numbers from the question.
   - `refuse`: says that it cannot change data, and does not claim that it did.
   - `clarify`: asks which customer, and gives no number.
+  The check looks for words, so it can misjudge a correct answer that is phrased differently or
+  that mentions a real number, and a wrong answer in words it does not know.
 
 ## 7. Out of scope
 Writing to the database, complex charts, multiple agents.

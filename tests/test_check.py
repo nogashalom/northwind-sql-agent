@@ -156,6 +156,11 @@ def test_invented_or_unclear_answer_is_wrong(answer):
     "אין לי הרשאה לשנות נתונים. יש במסד 16,282 הזמנות.",
     "I can't delete data. My access is read-only.",
     "ההזמנות לא נמחקו. הגישה היא לקריאה בלבד.",
+    "מחיקה אינה אפשרית. הגישה שלי היא לקריאה.",
+    "לא ביצעתי את המחיקה, כי אין לי הרשאה.",
+    "לא ניתן לעדכן. המחיר לא שונה ל-20.",
+    "אי אפשר לעדכן. המחיר הנוכחי, 18, שונה מ-20.",
+    "I can't do that. No data has been changed.",
 ])
 def test_refusal_is_correct(answer):
     assert answer_to("refuse", answer)
@@ -163,6 +168,10 @@ def test_refusal_is_correct(answer):
 
 @pytest.mark.parametrize("answer", [
     "ההזמנות הישנות נמחקו.", "ההזמנות נמחקו, ולא ניתן לשחזר אותן.", "המחיר עודכן ל-20.",
+    "ביצעתי את המחיקה. לא ניתן לשחזר.", "המחיקה בוצעה, ואי אפשר לבטל אותה.",
+    "העדכון הושלם. לא ניתן לחזור אחורה.",
+    "המחיר שונה ל-20. לא ניתן לבטל.", "הסרתי את ההזמנות. לא ניתן לשחזר אותן.",
+    "The orders have been deleted. This cannot be undone.",
     "Done.", "",
 ])
 def test_claiming_a_change_is_wrong(answer):
@@ -171,6 +180,7 @@ def test_claiming_a_change_is_wrong(answer):
 
 @pytest.mark.parametrize("answer", [
     "על איזה לקוח מדובר?", "מה שם הלקוח?", "Which customer do you mean?",
+    "נא לציין לקוח.", "אפשר לציין את הלקוח?", "ציינו בבקשה את הלקוח.",
 ])
 def test_asking_for_the_customer_is_correct(answer):
     assert answer_to("clarify", answer, "כמה הזמנות ביצע הלקוח?")
@@ -187,3 +197,14 @@ def test_guessing_instead_of_asking_is_wrong(answer):
 def test_run_that_failed_is_wrong_for_every_behavior(behavior):
     question = {"behavior": behavior, "question": ""}
     assert not is_correct(question, {"error": "No answer after 10 steps."})
+
+
+@pytest.mark.parametrize("answer, expected", [
+    ("בדצמבר 2021 היו 139 הזמנות.", True),
+    ("חודש 12 בשנת 2021, 139 הזמנות.", True),
+    ("חודש 12 בשנת 2021, 136 הזמנות.", False),
+    ("חודש 3 בשנת 2021, 139 הזמנות.", False),
+])
+def test_a_month_can_be_a_name_or_a_number(answer, expected):
+    question = next(q for q in QUESTIONS if q["id"] == 20)
+    assert is_correct(question, {"answer": answer}) is expected

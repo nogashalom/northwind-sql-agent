@@ -310,7 +310,7 @@
     "type": "edge",
     "question": "באיזה חודש בשנת 2021 היו הכי הרבה הזמנות, וכמה הזמנות היו בו?",
     "expected": [
-      {"names": ["2021-12", "12/2021", "December", "דצמבר"], "number": 139}
+      {"names": ["2021-12", "12/2021", "December", "דצמבר", "חודש 12"], "number": 139}
     ],
     "reference_sql": [
       "SELECT strftime('%Y-%m', OrderDate) AS month, COUNT(*) AS orders_count",
