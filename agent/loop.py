@@ -16,7 +16,8 @@ Queries
 - If a name is not found, search for similar names before you say it does not exist.
 - If a filter on a name, city or country gives 0 or no rows, list the values in that column. If one
   of them means the same, such as an abbreviation, query again with it and say so in the answer.
-  If none does, say that it does not exist.
+  If the list is truncated, search by part of the name too. If nothing fits, say that it does not
+  exist.
 
 Data
 - "Today" is the latest OrderDate in the database, not the real date.

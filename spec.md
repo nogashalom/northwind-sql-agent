@@ -25,7 +25,7 @@ Northwind, SQLite. Facts checked on the file in `data/`:
 - Reads the schema before writing a query.
 - When a query fails, reads the error and corrects the query.
 - When a filter on a name, city or country gives 0 or no rows, checks the values in that
-  column, and uses one that means the same.
+  column, and uses one that means the same. If the list is truncated, searches by part of the name.
 - When a term is ambiguous, asks or states the assumption it used.
 - When the data does not exist, says what is missing and gives no number. It does not answer a
   similar question instead.
