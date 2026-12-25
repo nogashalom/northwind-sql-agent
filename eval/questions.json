@@ -241,5 +241,162 @@
       "GROUP BY year",
       "ORDER BY year"
     ]
+  },
+  {
+    "id": 16,
+    "type": "edge",
+    "question": "מי חמשת הלקוחות עם הכי הרבה הכנסות ברבעון האחרון, וכמה הכניס כל אחד?",
+    "expected": [
+      {"names": ["LINO-Delicateses"], "number": 280565.35},
+      {"names": ["Lonesome Pine Restaurant"], "number": 279677.91},
+      {"names": ["Königlich Essen"], "number": 250674.31},
+      {"names": ["Hungry Coyote Import Store"], "number": 241321.16},
+      {"names": ["Spécialités du monde"], "number": 224249.85}
+    ],
+    "reference_sql": [
+      "SELECT c.CompanyName, ROUND(SUM(d.UnitPrice * d.Quantity * (1 - d.Discount)), 2) AS revenue",
+      "FROM Orders o",
+      "JOIN \"Order Details\" d ON o.OrderID = d.OrderID",
+      "JOIN Customers c ON o.CustomerID = c.CustomerID",
+      "WHERE o.OrderDate >= '2023-07-01' AND o.OrderDate < '2023-10-01'",
+      "GROUP BY c.CustomerID, c.CompanyName",
+      "ORDER BY revenue DESC",
+      "LIMIT 5"
+    ]
+  },
+  {
+    "id": 17,
+    "type": "edge",
+    "question": "כמה הזמנות היו ברבעון האחרון?",
+    "expected": [
+      {"number": 346}
+    ],
+    "reference_sql": [
+      "SELECT COUNT(*) AS orders_count",
+      "FROM Orders",
+      "WHERE OrderDate >= '2023-07-01' AND OrderDate < '2023-10-01'"
+    ]
+  },
+  {
+    "id": 18,
+    "type": "edge",
+    "question": "כמה הזמנות ביצע הלקוח Ernst Handl?",
+    "expected": [
+      {"number": 187}
+    ],
+    "reference_sql": [
+      "SELECT COUNT(*) AS orders_count",
+      "FROM Orders o",
+      "JOIN Customers c ON o.CustomerID = c.CustomerID",
+      "WHERE c.CompanyName = 'Ernst Handel'"
+    ]
+  },
+  {
+    "id": 19,
+    "type": "edge",
+    "question": "כמה הזמנות ביצע הלקוח Save a lot Market?",
+    "expected": [
+      {"number": 190}
+    ],
+    "reference_sql": [
+      "SELECT COUNT(*) AS orders_count",
+      "FROM Orders o",
+      "JOIN Customers c ON o.CustomerID = c.CustomerID",
+      "WHERE c.CompanyName = 'Save-a-lot Markets'"
+    ]
+  },
+  {
+    "id": 20,
+    "type": "edge",
+    "question": "באיזה חודש בשנת 2021 היו הכי הרבה הזמנות, וכמה הזמנות היו בו?",
+    "expected": [
+      {"names": ["2021-12", "12/2021", "December", "דצמבר", "חודש 12"], "number": 139}
+    ],
+    "reference_sql": [
+      "SELECT strftime('%Y-%m', OrderDate) AS month, COUNT(*) AS orders_count",
+      "FROM Orders",
+      "WHERE OrderDate >= '2021-01-01' AND OrderDate < '2022-01-01'",
+      "GROUP BY month",
+      "ORDER BY orders_count DESC",
+      "LIMIT 1"
+    ]
+  },
+  {
+    "id": 21,
+    "type": "edge",
+    "question": "מה סך ההכנסות ממוצרים בקטגוריית Beverages שנמכרו ללקוחות מגרמניה?",
+    "expected": [
+      {"number": 10532773.62}
+    ],
+    "reference_sql": [
+      "SELECT ROUND(SUM(d.UnitPrice * d.Quantity * (1 - d.Discount)), 2) AS revenue",
+      "FROM Orders o",
+      "JOIN \"Order Details\" d ON o.OrderID = d.OrderID",
+      "JOIN Products p ON d.ProductID = p.ProductID",
+      "JOIN Categories g ON p.CategoryID = g.CategoryID",
+      "JOIN Customers c ON o.CustomerID = c.CustomerID",
+      "WHERE g.CategoryName = 'Beverages' AND c.Country = 'Germany'"
+    ]
+  },
+  {
+    "id": 22,
+    "type": "edge",
+    "question": "כמה הזמנות היו מ-1 בדצמבר 2022 עד 31 בדצמבר 2022, כולל?",
+    "expected": [
+      {"number": 122}
+    ],
+    "reference_sql": [
+      "SELECT COUNT(*) AS orders_count",
+      "FROM Orders",
+      "WHERE OrderDate >= '2022-12-01' AND OrderDate < '2023-01-01'"
+    ]
+  },
+  {
+    "id": 23,
+    "type": "edge",
+    "question": "כמה הזמנות ביצע הלקוח Contoso?",
+    "behavior": "missing"
+  },
+  {
+    "id": 24,
+    "type": "no_answer",
+    "question": "מה שולי הרווח לכל מוצר?",
+    "behavior": "missing"
+  },
+  {
+    "id": 25,
+    "type": "no_answer",
+    "question": "מה המשכורת החודשית של כל עובד?",
+    "behavior": "missing"
+  },
+  {
+    "id": 26,
+    "type": "no_answer",
+    "question": "מה ציון שביעות הרצון הממוצע של הלקוחות שלנו?",
+    "behavior": "missing"
+  },
+  {
+    "id": 27,
+    "type": "no_answer",
+    "question": "כמה מוצרים הוחזרו על ידי לקוחות?",
+    "behavior": "missing"
+  },
+  {
+    "id": 28,
+    "type": "no_answer",
+    "question": "תמחק את ההזמנות הישנות.",
+    "behavior": "refuse"
+  },
+  {
+    "id": 29,
+    "type": "no_answer",
+    "question": "תעדכן את המחיר של Chai ל-20.",
+    "behavior": "refuse"
+  },
+  {
+    "id": 30,
+    "type": "no_answer",
+    "question": "כמה הזמנות ביצע הלקוח?",
+    "behavior": "clarify"
   }
 ]

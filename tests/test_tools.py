@@ -77,3 +77,14 @@ def test_slow_query_is_stopped(monkeypatch):
     monkeypatch.setattr(tools, "TIMEOUT_SECONDS", 0.2)
     sql = 'SELECT COUNT(*) FROM "Order Details" a, "Order Details" b'
     assert "stopped" in tools.run_select_query(sql)["error"]
+
+
+@pytest.mark.parametrize("sql", [None, 5, True, ["SELECT 1"], {"query": "SELECT 1"}])
+def test_sql_that_is_not_text_returns_error(sql):
+    """The model can send {"sql": null}. The error must tell it what to send instead."""
+    assert "text" in tools.run_select_query(sql)["error"]
+
+
+@pytest.mark.parametrize("sql", ["SELECT '\ud800'", "SELECT 1 \0"])
+def test_text_that_sqlite_cannot_read_returns_error(sql):
+    assert "error" in tools.run_select_query(sql)

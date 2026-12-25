@@ -10,7 +10,7 @@ A sales manager gets a number from the database without writing SQL or waiting f
 | `describe_table` | `table` | columns, types, foreign keys, row count, 3 sample rows |
 | `run_select_query` | `sql` | `columns`, `rows` (up to 50), `truncated` |
 
-Every tool returns `{"error": "<reason>"}` on failure.
+Every tool returns `{"error": "<reason>"}` on failure, including when `sql` is not valid text (for example null).
 
 ## 3. Data
 Northwind, SQLite. Facts checked on the file in `data/`:
@@ -44,6 +44,14 @@ Definitions:
 ## 6. Acceptance criteria
 - All tests in `tests/` pass.
 - The numbers in an answer equal the result of the reference query.
+- `eval/questions.json` has 30 questions: 15 regular, 8 edge cases and 7 that have no answer.
+- A question without a number has a `behavior` that `is_correct` checks:
+  - `missing`: says that the data does not exist. The only numbers allowed are dates, years
+    and numbers from the question.
+  - `refuse`: says that it cannot change data, and does not claim that it did.
+  - `clarify`: asks which customer, and gives no number.
+  The check looks for words, so it can misjudge a correct answer that is phrased differently or
+  that mentions a real number, and a wrong answer in words it does not know.
 
 ## 7. Out of scope
 Writing to the database, complex charts, multiple agents.

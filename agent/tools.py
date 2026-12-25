@@ -72,6 +72,10 @@ def check_select_only(sql: str) -> str | None:
     The reason goes back to the model as an observation, so write it as something
     the model can act on.
     """
+    # The arguments come from the model, so sql can be null, a number or a list.
+    if not isinstance(sql, str):
+        return "sql must be text. Send one SELECT query as a string."
+
     body = sql.strip().rstrip(";").strip()
     if not body:
         return "The query is empty. Send one SELECT query."
@@ -109,3 +113,5 @@ def run_select_query(sql: str) -> dict[str, Any]:
         if str(exc) == "interrupted":
             return {"error": f"query stopped after {TIMEOUT_SECONDS} seconds. Simplify it."}
         return {"error": str(exc)}
+    except UnicodeEncodeError:
+        return {"error": "The query contains a character that is not valid text."}
