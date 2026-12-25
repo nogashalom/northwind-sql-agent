@@ -58,6 +58,22 @@ def test_error_is_counted_only_if_the_model_is_at_fault(error, status):
     assert (result["status"], result["correct"]) == (status, False)
 
 
+def test_invalid_tool_name_is_a_failure_without_an_error_code():
+    """The text is from a real run: gpt-oss-20b added a tag to the name of the tool."""
+    error = provider_error(BadRequestError, 400)
+    error.args = (
+        "Error code: 400 - Tool call validation failed: tool call validation failed: attempted to "
+        "call tool 'describe_table<|channel|>commentary' which was not in request.tools",
+    )
+    assert run.run_question(Q1, MODEL, FakeClient(error))["status"] == "failed"
+
+
+def test_model_without_tools_is_a_wrong_setting_and_not_a_failure():
+    error = provider_error(BadRequestError, 400)
+    error.args = ("Error code: 400 - tool calling is not supported with this model",)
+    assert run.run_question(Q1, MODEL, FakeClient(error))["status"] == "stopped"
+
+
 def test_no_answer_after_the_step_limit_is_a_failure():
     calls = [make_response(calls=[("c", "list_tables", "{}")]) for _ in range(10)]
     result = run.run_question(Q1, MODEL, FakeClient(*calls), sleep=lambda seconds: None)
