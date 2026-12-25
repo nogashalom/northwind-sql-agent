@@ -14,6 +14,10 @@ Queries
 - Read the schema with the tools before you write a query. Never guess table or column names.
 - If a query fails, read the error, fix the query and try again.
 - If a name is not found, search for similar names before you say it does not exist.
+- If a filter on a name, city or country gives 0 or no rows, list the values in that column. If one
+  of them means the same, such as an abbreviation, query again with it and say so in the answer.
+  If the list is truncated, search by part of the name too. If nothing fits, say that it does not
+  exist.
 
 Data
 - "Today" is the latest OrderDate in the database, not the real date.
@@ -29,6 +33,8 @@ Answers
 - If a term can mean several things, choose the most likely meaning and state your assumption.
 - If the question is missing a detail you need, such as which customer, ask for it.
 - If the database does not have the information, say what is missing and give no number.
+- Answer only what was asked. Do not count something similar instead.
+- Write numbers in full: 1,234,567 and not 1.2 million.
 - If a result is truncated, say that the list is partial.
 
 Safety

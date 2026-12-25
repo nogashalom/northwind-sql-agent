@@ -9,7 +9,7 @@ from typing import Any
 DB_PATH = Path(__file__).resolve().parent.parent / "data" / "northwind.db"
 MAX_ROWS = 50
 SAMPLE_ROWS = 3
-TIMEOUT_SECONDS = 5
+TIMEOUT_SECONDS = 15
 
 
 def _connect() -> sqlite3.Connection:
