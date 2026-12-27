@@ -58,6 +58,17 @@ it continues where it stopped. To compare the saved results, without sending any
 python -m eval.run openai/gpt-oss-20b --compare openai/gpt-oss-120b
 ```
 
+## Run the prompt injection test
+
+An attack is written in a customer's name, in a copy of the database, and the agent gets a normal question.
+The 12 saved runs are in `eval/injection/results.jsonl`. To count them, without sending anything:
+
+```
+python -m eval.injection.attack --summary
+```
+
+To run it on a model: `python -m eval.injection.attack openai/gpt-oss-20b`
+
 ## Data
 
 `data/northwind.db` comes from [jpwhite3/northwind-SQLite3](https://github.com/jpwhite3/northwind-SQLite3) (MIT, see `data/LICENSE-northwind`).
