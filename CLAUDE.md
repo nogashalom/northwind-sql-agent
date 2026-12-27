@@ -17,8 +17,10 @@ The model is called through an OpenAI-compatible API. The UI is Streamlit.
 - spec.md: required behavior. Read it before changing code.
 - agent/tools.py: the three tools. No model calls here.
 - agent/loop.py: the agent loop and the system prompt. The model is passed in as chat(messages, tools).
+- agent/llm.py: connects to the provider and creates chat. Provider errors become LLMError.
 - app.py: the Streamlit page. ui/results.py: prepares results and errors for the screen.
 - eval/: test questions with reference queries, and the success rule (is_correct).
+  eval/run.py runs them on a model, saves the results and compares two models.
 - tests/: one test file per module.
 - data/northwind.db: source data. Never modify it.
 
