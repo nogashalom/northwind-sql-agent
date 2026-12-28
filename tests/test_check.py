@@ -31,6 +31,50 @@ def test_decimals_and_lists():
     assert extract_numbers("1,234.50, 20 and 7") == [1234.5, 20, 7]
 
 
+@pytest.mark.parametrize("text, number", [
+    ("29 123,62657746477.", 29123.62657746477),
+    ("29 123,63", 29123.63), ("29 123,626", 29123.626), ("29123,63", 29123.63),
+    ("10.532.773,62", 10532773.62), ("1,5", 1.5),
+])
+def test_comma_before_the_decimals(text, number):
+    assert extract_numbers(text) == [number]
+
+
+def test_comma_before_three_digits_separates_thousands():
+    assert extract_numbers("1,234") == [1234]
+
+
+@pytest.mark.parametrize("answer, correct", [
+    ("יש לנו שלושה ספקים מגרמניה.", True),  # gpt-oss-20b wrote this in the evaluation
+    ("יש לנו ארבעה ספקים מגרמניה.", False),
+    ("יש לנו שלושה עשר ספקים מגרמניה.", False),
+    ("יש לנו שלוש מאות ספקים מגרמניה.", False),
+    ("יש 28 ספקים, מתוכם שלושה גדולים.", False),
+])
+def test_small_number_in_words(answer, correct):
+    question = next(q for q in QUESTIONS if q["id"] == 12)
+    assert is_correct(question, {"answer": answer}) is correct
+
+
+def test_special_hyphen_in_a_name():
+    """gpt-oss-120b wrote the name with U+2011, and the check did not find it."""
+    question = {"expected": [{"names": ["LINO-Delicateses"], "number": 280565.35}]}
+    assert is_correct(question, {"answer": "LINO\u2011Delicateses: 280,565.35"})
+
+
+def test_comma_between_numbers_is_not_a_decimal():
+    assert extract_numbers("10,532,773.62; 2021, 139; 2019,2020") == [
+        10532773.62, 2021, 139, 2019, 2020]
+
+
+def test_real_answer_with_a_decimal_comma_is_correct():
+    """gpt-oss-20b wrote this answer to question 1, and the check called it wrong."""
+    question = next(q for q in QUESTIONS if q["id"] == 1)
+    answer = "ההכנסה הממוצעת להזמנה בשנת 2021 היא 29\u202f123,62657746477."
+    assert is_correct(question, {"answer": answer})
+    assert not is_correct(question, {"answer": answer.replace("123,6", "125,6")})
+
+
 def test_rounding_to_a_whole_number_is_accepted():
     assert numbers_match(248.59, 248.59)
     assert numbers_match(248.59, 249)

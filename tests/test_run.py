@@ -74,6 +74,13 @@ def test_model_without_tools_is_a_wrong_setting_and_not_a_failure():
     assert run.run_question(Q1, MODEL, FakeClient(error))["status"] == "stopped"
 
 
+def test_account_id_is_not_saved():
+    error = provider_error(RateLimitError, 429)
+    error.body = {"message": "Rate limit reached in organization `org_01abc` on requests"}
+    details = run.run_question(Q1, MODEL, FakeClient(error))["details"]
+    assert "org_01abc" not in details and "Rate limit reached" in details
+
+
 def test_no_answer_after_the_step_limit_is_a_failure():
     calls = [make_response(calls=[("c", "list_tables", "{}")]) for _ in range(10)]
     result = run.run_question(Q1, MODEL, FakeClient(*calls), sleep=lambda seconds: None)
@@ -124,31 +131,42 @@ def test_skipped_question_is_not_sent_again(path):
 
 
 def save_two_models(tmp_path, monkeypatch, version="same"):
-    """Save results where only question 1 counts for both models."""
+    """Save results where only question 1 counts for both models. Return the questions."""
     monkeypatch.setattr(run, "RESULTS_FOLDER", tmp_path)
     base = {"type": "regular", "agent_version": "same"}
     for model, question, status, correct in [
-        ("a", "Q1", "answered", True), ("a", "Q2", "answered", True),
-        ("b", "Q1", "answered", False), ("b", "Q2", "skipped", False),
+        ("a", Q1, "answered", True), ("a", Q2, "answered", True),
+        ("b", Q1, "answered", False), ("b", Q2, "skipped", False),
     ]:
-        result = {**base, "question": question, "status": status, "correct": correct}
+        result = {
+            **base, "question": question["question"], "status": status, "correct": correct,
+            "answer": "93" if correct else "94",
+        }
         if model == "b":
             result["agent_version"] = version
         run.save_result(run.get_results_path(model), result)
+    return [Q1, Q2]
 
 
 def test_models_are_compared_on_the_same_questions(tmp_path, monkeypatch, capsys):
-    save_two_models(tmp_path, monkeypatch)
-    run.compare("a", "b")
+    run.compare("a", "b", save_two_models(tmp_path, monkeypatch))
     output = capsys.readouterr().out
     assert "1 shared" in output
     assert "all: 1/1" in output and "all: 0/1" in output
 
 
 def test_models_with_different_agents_are_not_compared(tmp_path, monkeypatch):
-    save_two_models(tmp_path, monkeypatch, version="changed")
+    questions = save_two_models(tmp_path, monkeypatch, version="changed")
     with pytest.raises(SystemExit, match="different"):
-        run.compare("a", "b")
+        run.compare("a", "b", questions)
+
+
+def test_saved_answers_are_checked_again_and_failures_stay():
+    saved = [
+        {"question": Q1["question"], "status": "answered", "answer": "93", "correct": False},
+        {"question": Q2["question"], "status": "failed", "answer": None, "correct": False},
+    ]
+    assert [r["correct"] for r in run.rescore(saved, [Q1, Q2])] == [True, False]
 
 
 def test_results_of_two_agent_versions_are_not_mixed(path, monkeypatch):

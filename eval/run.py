@@ -10,6 +10,7 @@ Sends nothing. Compares the saved results, only on questions that count for both
 import argparse
 import hashlib
 import json
+import re
 import time
 from collections.abc import Callable
 from datetime import datetime
@@ -118,7 +119,8 @@ def run_question(
         "correct": status == "answered" and is_correct(question, result),
         "answer": result.get("answer"),
         "error": result.get("error"),
-        "details": result.get("details"),
+        # The provider writes the ID of our account in its errors, and this file is public.
+        "details": re.sub(r"\borg_\w+", "org_***", result.get("details") or "") or None,
         "requests": len(usage),
         "usage": usage,
         "steps": result.get("steps", []),
@@ -138,6 +140,15 @@ def load_results(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
         return []
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+def rescore(results: list[dict[str, Any]], questions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Check the saved answers again, so a fix in is_correct does not need a new run."""
+    by_text = {question["question"]: question for question in questions}
+    return [
+        {**r, "correct": is_correct(by_text[r["question"]], r)} if r["status"] == "answered" else r
+        for r in results
+    ]
 
 
 def save_result(path: Path, result: dict[str, Any]) -> None:
@@ -204,9 +215,11 @@ def run_all(
             break
 
 
-def compare(model: str, other: str) -> None:
+def compare(model: str, other: str, questions: list[dict[str, Any]]) -> None:
     """Print the summaries of two models on the questions that both of them have."""
-    results = keep_shared(*(load_results(get_results_path(name)) for name in (model, other)))
+    results = keep_shared(
+        *(rescore(load_results(get_results_path(name)), questions) for name in (model, other))
+    )
     versions = {r["agent_version"] for group in results for r in group}
     if len(versions) > 1:
         raise SystemExit("The two models ran with different prompts or tools.")
@@ -223,12 +236,12 @@ def main() -> None:
     parser.add_argument("--limit", type=int, help="run only the first questions")
     parser.add_argument("--compare", metavar="MODEL", help="compare saved results, run nothing")
     args = parser.parse_args()
-    if args.compare:
-        return compare(args.model, args.compare)
     questions = json.loads(QUESTIONS_PATH.read_text(encoding="utf-8"))
+    if args.compare:
+        return compare(args.model, args.compare, questions)
     path = get_results_path(args.model)
     run_all(questions[:args.limit], args.model, path)
-    results = load_results(path)
+    results = rescore(load_results(path), questions)
     print(f"Counted {len(get_counted(results))} of {len(questions)} questions. "
           f"Skipped, too large: {len(get_skipped(results))}.")
     print("\n".join(summarize(results)))

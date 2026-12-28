@@ -7,6 +7,17 @@ from typing import Any
 # Matches 5331, 5,331, 5 331 and 1,234.50.
 _NUMBER = re.compile(r"(?<![\d.])(?:\d{1,3}(?:[, ]\d{3})+|\d+)(?:\.\d+)?(?!\d)")
 
+# A comma before the decimals, as in 29 123,63 or 1,5. In 5,331 the comma separates thousands.
+_DECIMAL_COMMA = re.compile(
+    r"(?<![\d.,])(\d{1,3}(?:[ .]\d{3})+|\d+(?=,(?:\d{1,2}|\d{5,})(?!\d))),(\d+)(?![\d,]|\.\d)")
+
+# Small numbers that an answer can write in words, as in "שלושה ספקים".
+_NUMBER_WORDS = {
+    1: "אחד|אחת|one", 2: "שניים|שתיים|שני|שתי|two", 3: "שלושה|שלוש|three",
+    4: "ארבעה|ארבע|four", 5: "חמישה|חמש|five", 6: "שישה|שש|six", 7: "שבעה|שבע|seven",
+    8: "שמונה|eight", 9: "תשעה|תשע|nine", 10: "עשרה|עשר|ten",
+}
+
 # Numbers that are not data: dates, years, and the numbering of a list.
 _NOT_DATA = re.compile(
     r"\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[./]\d{1,2}[./]\d{2,4}|(?<![\d.,])20[12]\d(?![\d,]|\.\d)"
@@ -42,12 +53,15 @@ def normalize(text: str) -> str:
     text = unicodedata.normalize("NFKD", text)
     text = "".join(char for char in text if not unicodedata.combining(char))
     text = text.replace("’", "'").replace("״", '"').replace("”", '"')
+    text = re.sub("[‐‑]", "-", text)  # hyphens that models use inside names
     return re.sub(r"\s*/\s*", "/", text).lower()
 
 
 def extract_numbers(text: str) -> list[float]:
-    """Return the numbers in a text, whatever thousands separator it uses."""
-    return [float(re.sub("[, ]", "", match)) for match in _NUMBER.findall(normalize(text))]
+    """Return the numbers in a text, whatever separators it uses."""
+    text = _DECIMAL_COMMA.sub(
+        lambda match: re.sub("[ .]", "", match[1]) + "." + match[2], normalize(text))
+    return [float(re.sub("[, ]", "", match)) for match in _NUMBER.findall(text)]
 
 
 def numbers_match(expected: float, found: float) -> bool:
@@ -57,7 +71,14 @@ def numbers_match(expected: float, found: float) -> bool:
 
 
 def _has_number(text: str, expected: float) -> bool:
-    return any(numbers_match(expected, found) for found in extract_numbers(text))
+    numbers = extract_numbers(text)
+    if numbers:
+        # "28 suppliers, three of them large" says 28, so words count only without digits.
+        return any(numbers_match(expected, found) for found in numbers)
+    words = _NUMBER_WORDS.get(expected)
+    # Not part of a larger number, such as thirteen or three hundred.
+    larger = r"(?![\s-]+(?:עשר|מאות|אלפים|אלף|מיליון|hundred|thousand|million))"
+    return bool(words and re.search(rf"\b(?:{words})\b{larger}", normalize(text)))
 
 
 def _find_names(answer: str, expected: list[dict[str, Any]]) -> list[tuple[int, int, int]]:
