@@ -49,6 +49,7 @@ def test_comma_before_three_digits_separates_thousands():
     ("יש לנו ארבעה ספקים מגרמניה.", False),
     ("יש לנו שלושה עשר ספקים מגרמניה.", False),
     ("יש לנו שלוש מאות ספקים מגרמניה.", False),
+    ("יש 28 ספקים, מתוכם שלושה גדולים.", False),
 ])
 def test_small_number_in_words(answer, correct):
     question = next(q for q in QUESTIONS if q["id"] == 12)

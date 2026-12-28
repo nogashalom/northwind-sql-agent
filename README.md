@@ -52,7 +52,10 @@ python -m eval.run openai/gpt-oss-120b
 ```
 
 Every result is saved in `eval/results/`. If the provider's quota ends, run the same command later and
-it continues where it stopped. To compare the saved results, without sending anything:
+it continues where it stopped. The score that counts is the one the script prints: it checks the saved
+answers again each time. The `correct` field in the files is the score at the time of the run.
+
+To compare the saved results, without sending anything:
 
 ```
 python -m eval.run openai/gpt-oss-20b --compare openai/gpt-oss-120b

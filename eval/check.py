@@ -71,8 +71,10 @@ def numbers_match(expected: float, found: float) -> bool:
 
 
 def _has_number(text: str, expected: float) -> bool:
-    if any(numbers_match(expected, found) for found in extract_numbers(text)):
-        return True
+    numbers = extract_numbers(text)
+    if numbers:
+        # "28 suppliers, three of them large" says 28, so words count only without digits.
+        return any(numbers_match(expected, found) for found in numbers)
     words = _NUMBER_WORDS.get(expected)
     # Not part of a larger number, such as thirteen or three hundred.
     larger = r"(?![\s-]+(?:עשר|מאות|אלפים|אלף|מיליון|hundred|thousand|million))"
