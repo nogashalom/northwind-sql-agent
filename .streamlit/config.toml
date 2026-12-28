@@ -11,13 +11,13 @@ font = "Rubik:https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;70
 baseRadius = "1rem"
 
 [theme.light]
-primaryColor = "#b52f55"
-backgroundColor = "#fffaf8"
-secondaryBackgroundColor = "#fbeeea"
-textColor = "#33111f"
+primaryColor = "#2468ad"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#e3f1fd"
+textColor = "#15304c"
 
 [theme.dark]
-primaryColor = "#c93f63"
-backgroundColor = "#180d14"
-secondaryBackgroundColor = "#281620"
-textColor = "#f8ecee"
+primaryColor = "#3b7fc4"
+backgroundColor = "#0f1d2c"
+secondaryBackgroundColor = "#1b2f44"
+textColor = "#e8f1f9"

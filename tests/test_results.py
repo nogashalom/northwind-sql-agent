@@ -120,6 +120,10 @@ def test_a_link_and_an_exclamation_mark_stay():
     assert results.format_answer(text) == text
 
 
+def test_date_is_written_day_first():
+    assert results.format_date("2023-10-28") == "28/10/2023"
+
+
 def test_last_successful_query_is_found():
     good = make_step("SELECT COUNT(*) FROM Orders")
     steps = [good, make_step("SELECT nope FROM Orders")]

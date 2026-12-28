@@ -5,6 +5,8 @@ Streamlit also reads them from .streamlit/secrets.toml, or from Secrets in the c
 """
 
 import html
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +16,7 @@ import streamlit as st
 from agent import tools
 from agent.llm import LLMError, create_chat
 from agent.loop import run_agent
-from ui import results
+from ui import activity, board, results
 
 # Each question has an icon. The last one has no answer in the data, on purpose.
 EXAMPLES = {
@@ -25,6 +27,7 @@ EXAMPLES = {
 }
 
 MAX_NARROW = 5
+TOTAL_QUESTION = "מי חמשת הלקוחות עם הכי הרבה הזמנות?"
 INTERRUPTED = "השאלה הופסקה לפני שהגיעה תשובה. אפשר לשאול שוב."
 STYLE = Path(__file__).resolve().parent / "ui" / "style.css"
 
@@ -40,12 +43,35 @@ def choose_example(question: str) -> None:
     st.session_state.example = question
 
 
-def answer_question(question: str, model: str) -> dict[str, Any]:
-    """Run the agent and return "answer" or "error" in Hebrew, with "steps"."""
+def choose_bar(chart: str) -> None:
+    """Turn a click on a bar into a question to the agent."""
+    question = board.make_question(chart, st.session_state[f"chart-{chart}"].selection)
+    if question:
+        choose_example(question)
+
+
+def answer_question(
+    question: str, model: str, show: Callable[[list[dict[str, Any]]], None]
+) -> dict[str, Any]:
+    """Run the agent and return "answer" or "error" in Hebrew, with "steps".
+
+    show(steps) is called before every request to the model and before every tool.
+    """
+    steps: list[dict[str, Any]] = []
+
+    def watch(messages: list[dict[str, Any]], tool_list: list[dict[str, Any]]) -> Any:
+        steps[:] = activity.read_steps(messages)
+        show(steps)
+        reply = chat(messages, tool_list)
+        if reply.tool_calls:
+            show(activity.read_steps([*messages, reply.model_dump(exclude_none=True)]))
+        return reply
+
     try:
-        result = run_agent(question, create_chat(model), st.session_state.history)
+        chat = create_chat(model)
+        result = run_agent(question, watch, st.session_state.history)
     except (LLMError, ValueError) as exc:
-        return {"error": results.describe_error(exc), "steps": []}
+        return {"error": results.describe_error(exc), "steps": steps}
     if "error" in result:
         error = "הסוכן לא הגיע לתשובה במספר הצעדים המותר. נסו לנסח את השאלה אחרת."
         return {"error": error, "steps": result["steps"]}
@@ -53,6 +79,12 @@ def answer_question(question: str, model: str) -> dict[str, Any]:
         return {"error": "המודל החזיר תשובה ריקה. נסו שוב.", "steps": result["steps"]}
     st.session_state.history = results.trim_history(result["messages"])
     return {"answer": result["answer"], "steps": result["steps"]}
+
+
+@st.cache_data(show_spinner=False)
+def load_board() -> tuple[dict[str, Any], dict[str, list[dict[str, Any]]]]:
+    """Return the numbers of the first screen. Cached, because the database never changes."""
+    return board.load_totals(), {chart: board.load_rows(chart) for chart in board.CHARTS}
 
 
 @st.cache_data(show_spinner=False, max_entries=50)
@@ -147,77 +179,122 @@ def show_answer(turn: dict[str, Any], key: str) -> None:
     st.caption(f"מודל: {turn['model']}")
 
 
-def show_sidebar(models: list[str]) -> str:
-    """Show the settings and the tables, and return the chosen model."""
-    with st.sidebar:
-        st.button("שיחה חדשה", on_click=start_conversation, width="stretch", type="primary",
-                  icon=":material/add_comment:")
-        model = st.selectbox("מודל", models, format_func=lambda name: name.split("/")[-1])
-        dates = tools.run_select_query("SELECT MIN(date(OrderDate)), MAX(date(OrderDate)) FROM Orders")
-        if "rows" in dates:
-            first, last = (pd.Timestamp(day).strftime("%d/%m/%Y") for day in dates["rows"][0])
-            st.markdown("**תקופת הנתונים**")
-            st.caption(f"הזמנות מ-{first} עד {last}. ״היום״ הוא תאריך ההזמנה האחרונה.")
-        names = tools.list_tables().get("tables", [])
-        with st.expander(f"הטבלאות במסד ({len(names)})", icon=":material/database:"):
-            for name in names:
-                label = results.TABLE_LABELS.get(name)
-                st.markdown(f"{label}  \n`{name}`" if label else f"`{name}`")
-    return model
-
-
-def show_header(small: bool) -> None:
-    """Show the title. It is small during a conversation, to leave room for the answers."""
-    with st.container(key="header-small" if small else "header"):
+def show_top(models: list[str], totals: dict[str, Any], started: bool) -> str:
+    """Show the title, the model and the tables in one line, and return the chosen model."""
+    with st.container(key="top", horizontal=True, vertical_alignment="center"):
         st.title("שאלות על המכירות, בלי SQL", anchor=False)
-        # The empty place removes the text at once, also while the agent works.
-        text = st.empty()
-        if not small:
-            text.markdown("שואלים בעברית, והסוכן בודק במסד הנתונים. ליד כל תשובה "
-                          "מופיעים הטבלה והשאילתה, כדי שאפשר יהיה לבדוק אותה.")
+        if started:
+            st.button("שיחה חדשה", on_click=start_conversation, type="primary",
+                      icon=":material/add_comment:")
+        with st.popover("מה יש במסד", icon=":material/database:"):
+            if totals:
+                st.caption(f"הזמנות מ-{totals['first']} עד {totals['last']}. "
+                           "״היום״ הוא תאריך ההזמנה האחרונה.")
+            for name in tools.list_tables().get("tables", []):
+                label = results.TABLE_LABELS.get(name)
+                st.markdown(f"{label} `{name}`" if label else f"`{name}`")
+        return st.selectbox("מודל", models, format_func=lambda name: name.split("/")[-1],
+                            label_visibility="collapsed", width=165)
 
 
-def show_examples() -> None:
-    """Show the example questions as cards, two in a row."""
-    st.markdown("**אפשר להתחיל מאחת השאלות האלה**")
-    with st.container(key="examples"):
+def show_chart(chart: str, rows: list[dict[str, Any]]) -> None:
+    """Show one chart of the board. A click on a bar asks the agent about it."""
+    with st.container(key=f"tile-{chart}"):
+        st.markdown(f"**{board.CHARTS[chart]['title']}**")
+        if rows:
+            st.vega_lite_chart(
+                spec=board.build_chart(chart, rows), key=f"chart-{chart}",
+                on_select=lambda: choose_bar(chart), selection_mode="pick")
+
+
+def show_board(totals: dict[str, Any], charts: dict[str, list[dict[str, Any]]]) -> None:
+    """Show the first screen: numbers from the database, and example questions."""
+    st.header("לוחצים על נתון, והסוכן מסביר", anchor=False)
+    # The first column is on the right.
+    number, years = st.columns([1, 1.9])
+    with number, st.container(key="tile-total"):
+        if totals:
+            st.markdown(f"**הזמנות מאז {totals['first'][-4:]}**")
+            st.html(f'<div class="total">{totals["orders"]:,}</div>')
+            st.markdown(f"מ-{totals['customers']} לקוחות. ההזמנה האחרונה: {totals['last']}")
+        st.button(TOTAL_QUESTION, on_click=choose_example, args=(TOTAL_QUESTION,),
+                  icon=":material/arrow_back:")
+    with years:
+        show_chart("years", charts["years"])
+    countries, categories = st.columns(2)
+    with countries:
+        show_chart("countries", charts["countries"])
+    with categories:
+        show_chart("categories", charts["categories"])
+    with st.container(key="examples", horizontal=True):
         for example, icon in EXAMPLES.items():
-            st.button(example, icon=icon, on_click=choose_example, args=(example,), width="stretch")
+            st.button(example, icon=icon, on_click=choose_example, args=(example,))
 
 
-st.set_page_config(page_title="סוכן SQL למנהל מכירות", page_icon="📊")
+def render_activity(turn: dict[str, Any]) -> str:
+    """Return the panel of a finished question."""
+    if turn.get("error") == INTERRUPTED:
+        end = "נעצר באמצע"
+    elif "error" in turn:
+        end = "נעצר בלי תשובה"
+    else:
+        end = f"ניסח תשובה, אחרי {activity.describe_time(turn['seconds'])}"
+    return activity.render_steps(turn["steps"], end)
+
+
+def ask_agent(question: str, model: str, wait: Any, panel: Any) -> dict[str, Any]:
+    """Answer a question while the page shows every step as it happens."""
+    def show(steps: list[dict[str, Any]]) -> None:
+        wait.html(f'<div class="wait">{html.escape(activity.get_status(steps))}...</div>')
+        panel.html(activity.render_steps(steps))
+
+    show([])
+    began = time.monotonic()
+    outcome = answer_question(question, model, show)
+    return {"question": question, "model": model, **outcome,
+            "seconds": max(1, round(time.monotonic() - began))}
+
+
+st.set_page_config(page_title="סוכן SQL למנהל מכירות", page_icon="📊", layout="wide")
 st.html(STYLE)
 if "turns" not in st.session_state:
     start_conversation()
 
-typed = st.chat_input("שאלו שאלה, לדוגמה: מה היו ההכנסות בשנת 2022?")
+typed = st.chat_input("שאלו כל דבר על המכירות")
 new_question = st.session_state.pop("example", None) or typed
 turns = st.session_state.turns
-show_header(small=bool(turns or new_question))
+started = bool(turns or new_question)
 
 available = results.get_models()
 if not available:
     st.error("חסרה הגדרה באפליקציה: LLM_MODELS")
     st.stop()
-chosen_model = show_sidebar(available)
+all_totals, all_charts = load_board()
+chosen_model = show_top(available, all_totals, started)
 
-# The empty place removes the cards at once. Without it they stay on screen until the answer comes.
+# The empty place removes the board at once. Without it, it stays on screen until the answer comes.
 start = st.empty()
-if not turns and not new_question:
+if not started:
     with start.container():
-        show_examples()
-
-for index, past_turn in enumerate(turns):
-    show_question(past_turn["question"], str(index))
-    show_answer(past_turn, str(index))
-
-if new_question:
-    number = str(len(turns))
-    show_question(new_question, number)
-    turn = {"question": new_question, "model": chosen_model, "steps": [], "error": INTERRUPTED}
-    # Saved before the wait: a click on the sidebar restarts the page and loses everything else.
-    turns.append(turn)
-    with st.spinner("הסוכן בודק במסד הנתונים..."):
-        outcome = answer_question(new_question, chosen_model)
-    turns[-1] = {"question": new_question, "model": chosen_model, **outcome}
-    show_answer(turns[-1], number)
+        show_board(all_totals, all_charts)
+else:
+    talk, side = st.columns([1.75, 1], gap="large")
+    with side, st.container(key="panel"):
+        activity_place = st.empty()
+    if turns:
+        activity_place.html(render_activity(turns[-1]))
+    with talk, st.container(key="talk"):
+        for index, past_turn in enumerate(turns):
+            show_question(past_turn["question"], str(index))
+            show_answer(past_turn, str(index))
+        if new_question:
+            number = str(len(turns))
+            show_question(new_question, number)
+            # Saved before the wait: a click on the page restarts it and loses everything else.
+            turns.append({"question": new_question, "model": chosen_model, "steps": [],
+                          "error": INTERRUPTED})
+            wait_place = st.empty()
+            turns[-1] = ask_agent(new_question, chosen_model, wait_place, activity_place)
+            wait_place.empty()
+            show_answer(turns[-1], number)
+            activity_place.html(render_activity(turns[-1]))

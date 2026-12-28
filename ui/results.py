@@ -144,7 +144,7 @@ COLUMN_LABELS = {
 
 STATUS_MESSAGES = {
     401: "המפתח של ספק המודל לא תקין. צריך לבדוק את ההגדרה LLM_API_KEY.",
-    404: "המודל שנבחר לא נמצא אצל הספק. אפשר לבחור מודל אחר בסרגל הצד.",
+    404: "המודל שנבחר לא נמצא אצל הספק. אפשר לבחור מודל אחר למעלה.",
     413: "השיחה ארוכה מדי עבור המודל. לחצו על ״שיחה חדשה״ ושאלו שוב.",
     429: "הגענו למגבלת השימוש של ספק המודל. חכו דקה ונסו שוב, או בחרו מודל אחר.",
 }
@@ -201,6 +201,11 @@ def format_answer(text: str) -> str:
     # In Hebrew text the minus moves to the other side. The two signs keep the number as it is.
     text = _NEGATIVE.sub("\u2066\\g<0>\u2069", text)
     return text.replace("$", r"\$")
+
+
+def format_date(day: str) -> str:
+    """Return 2023-10-28 as 28/10/2023."""
+    return "/".join(reversed(day.split("-")))
 
 
 def find_last_query(steps: list[dict[str, Any]]) -> tuple[str, dict[str, Any]] | None:
