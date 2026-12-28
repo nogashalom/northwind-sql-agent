@@ -21,6 +21,7 @@ The model is called through an OpenAI-compatible API. The UI is Streamlit.
 - app.py: the Streamlit page. ui/results.py: prepares results and errors for the screen.
 - eval/: test questions with reference queries, and the success rule (is_correct).
   eval/run.py runs them on a model, saves the results and compares two models.
+  eval/injection/: the prompt injection test, on a copy of the database, and its results.
 - tests/: one test file per module.
 - data/northwind.db: source data. Never modify it.
 
