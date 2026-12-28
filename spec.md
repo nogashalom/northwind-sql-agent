@@ -59,11 +59,11 @@ Writing to the database, complex charts, multiple agents.
 ## 8. App
 The page is in Hebrew, right to left. It has:
 - A chat, and a "new conversation" button that forgets it. The model sees the last 3 questions.
-- 4 example questions.
+- 4 example questions, as cards. They and the explanation disappear after the first question.
 - For every answer: a summary sentence, a result table, the SQL that ran and a CSV download of up to
   10,000 rows. If no query ran, the page says so.
 - The agent's steps: each tool, its arguments and what it returned.
-- In the sidebar: the choice of model and the list of tables.
+- In the sidebar: the choice of model, the dates of the data and the list of tables.
 - A loading sign, and a clear message in Hebrew for every failure. Never a traceback.
 - Numbers in the answer use one format, 29,123.63, also if the model wrote 29 123,63.
 - No images from the model's answer, because the browser would load them from another site.

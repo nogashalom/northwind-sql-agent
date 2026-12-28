@@ -7,3 +7,16 @@ gatherUsageStats = false
 
 [theme]
 primaryColor = "#1f6f6b"
+font = "Heebo:https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&display=swap, sans-serif"
+baseRadius = "0.75rem"
+
+[theme.light]
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#eef4f3"
+textColor = "#17302e"
+
+[theme.dark]
+primaryColor = "#27827b"
+backgroundColor = "#101918"
+secondaryBackgroundColor = "#1a2726"
+textColor = "#e8f0ef"

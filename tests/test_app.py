@@ -70,7 +70,7 @@ def test_answer_shows_the_table_the_sql_and_the_steps(app, model):
     assert not app.exception
     assert "יש 93 לקוחות" in texts(app)
     assert app.dataframe[0].value["customers"].tolist() == [93]
-    assert [box.label for box in app.expander] == ["SQL שהורץ", "הצעדים של הסוכן (1)"]
+    assert [box.label for box in app.main.expander] == ["SQL שהורץ", "הצעדים של הסוכן (1)"]
     assert app.code[0].value == sql
     assert len(app.get("download_button")) == 1
 
@@ -113,6 +113,28 @@ def test_second_question_continues_and_new_conversation_forgets(app, model):
     assert len(app.main.button) == 4
     app.chat_input[0].set_value("שלישית").run()
     assert "ראשונה" not in [m["content"] for m in model.requests[2][1]]
+
+
+def test_first_column_is_on_the_right_only_in_a_narrow_table(app, model):
+    narrow, wide = "SELECT 1 AS a, 2 AS b", "SELECT 1 a, 2 b, 3 c, 4 d, 5 e, 6 f"
+    model.replies = [reply(sql=narrow), reply("א"), reply(sql=wide), reply("ב")]
+    app.chat_input[0].set_value("צרה").run()
+    app.chat_input[0].set_value("רחבה").run()
+    assert not app.exception
+    assert [list(table.proto.column_order) for table in app.dataframe] == [["b", "a"], []]
+
+
+def test_header_explains_the_app_only_before_the_first_question(app, model):
+    model.replies = [reply("א")]
+    assert "שואלים בעברית" in texts(app)
+    app.chat_input[0].set_value("שאלה").run()
+    assert "שואלים בעברית" not in texts(app)
+
+
+def test_number_with_a_decimal_comma_is_right_on_the_page(app, model):
+    model.replies = [reply("הממוצע הוא 29\u202f123,626")]
+    app.chat_input[0].set_value("שאלה").run()
+    assert "29,123.626" in texts(app)
 
 
 def test_the_chosen_model_is_used(app, model):

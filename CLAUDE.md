@@ -19,6 +19,7 @@ The model is called through an OpenAI-compatible API. The UI is Streamlit.
 - agent/loop.py: the agent loop and the system prompt. The model is passed in as chat(messages, tools).
 - agent/llm.py: connects to the provider and creates chat. Provider errors become LLMError.
 - app.py: the Streamlit page. ui/results.py: prepares results and errors for the screen.
+  ui/style.css: the look of the page. The colors and the font are in .streamlit/config.toml.
 - eval/: test questions with reference queries, and the success rule (is_correct).
   eval/run.py runs them on a model, saves the results and compares two models.
   eval/injection/: the prompt injection test, on a copy of the database, and its results.

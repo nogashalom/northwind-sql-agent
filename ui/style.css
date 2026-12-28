@@ -1,0 +1,39 @@
+/* The look of the page. Colors that depend on light or dark mode are in .streamlit/config.toml. */
+
+/* Hebrew runs right to left. Code, SQL and JSON stay left to right. */
+.stMainBlockContainer, [data-testid="stSidebarContent"], .stChatInput textarea,
+[data-testid="stSelectboxVirtualDropdown"] { direction: rtl; text-align: right; }
+.stMarkdown, .stMarkdown :is(p, li, h1, h2, h3), .stHeading, .stHeading *,
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * { text-align: right; }
+.stCode, .stCode *, .stJson { direction: ltr; text-align: left; }
+.stMarkdown ul, .stMarkdown ol { padding-right: 1.5rem; padding-left: 0; }
+
+.stMainBlockContainer { padding-top: 4rem; }
+
+/* Header: a colored band on the first screen, one line during a conversation. */
+.st-key-header { background: #14504c; border-radius: 1rem; padding: 2rem 1.75rem; }
+.st-key-header :is(h1, p) { color: #ffffff; }
+.st-key-header h1 { font-size: 2.1rem; line-height: 1.2; padding: 0 0 0.6rem; }
+.st-key-header p { font-size: 1.05rem; line-height: 1.6; max-width: 34rem; }
+.st-key-header-small h1 { font-size: 1.15rem; padding: 0; }
+
+/* Example questions: two cards in a row, one on a phone. */
+.st-key-examples { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.st-key-examples button { min-height: 5rem; height: 100%; padding: 1rem; justify-content: flex-start; }
+.st-key-examples button > div { justify-content: flex-start; gap: 0.75rem; }
+.st-key-examples button p { text-align: right; line-height: 1.45; }
+.st-key-examples [data-testid="stIconMaterial"] { color: #1f6f6b; font-size: 1.5rem; }
+@media (max-width: 640px) {
+  .st-key-examples { grid-template-columns: 1fr; }
+  .st-key-examples button { min-height: 3.5rem; }
+  .st-key-header { padding: 1.5rem 1.25rem; }
+  .st-key-header h1 { font-size: 1.6rem; }
+}
+
+/* A question is a bubble; the answer is plain text, a little larger than the rest. */
+[class*="st-key-question-"] {
+  width: fit-content; max-width: 85%; margin-top: 1rem; padding: 0.7rem 1.1rem;
+  background: #1f6f6b; border-radius: 1rem 0.25rem 1rem 1rem;
+}
+[class*="st-key-question-"] p { color: #ffffff; }
+[class*="st-key-text-"] p { font-size: 1.08rem; line-height: 1.65; }

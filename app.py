@@ -4,6 +4,7 @@ Settings: LLM_API_KEY, LLM_BASE_URL, and LLM_MODELS (names separated by commas) 
 Streamlit also reads them from .streamlit/secrets.toml, or from Secrets in the cloud.
 """
 
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -14,24 +15,16 @@ from agent.llm import LLMError, create_chat
 from agent.loop import run_agent
 from ui import results
 
-EXAMPLES = [
-    "מהן חמש המדינות עם הכי הרבה הזמנות?",
-    "מי חמשת הלקוחות עם הכי הרבה הכנסות ברבעון האחרון?",
-    "כמה הזמנות היו בכל שנה מ-2019 עד 2022?",
-    "מה שולי הרווח לכל מוצר?",
-]
+# Each question has an icon. The last one has no answer in the data, on purpose.
+EXAMPLES = {
+    "מהן חמש המדינות עם הכי הרבה הזמנות?": ":material/public:",
+    "מי חמשת הלקוחות עם הכי הרבה הכנסות ברבעון האחרון?": ":material/groups:",
+    "כמה הזמנות היו בכל שנה מ-2019 עד 2022?": ":material/calendar_month:",
+    "מה שולי הרווח לכל מוצר?": ":material/percent:",
+}
 
-# Hebrew runs right to left; code, SQL and JSON stay left to right.
-STYLE = """<style>
-.stMainBlockContainer, .stSidebar [data-testid="stSidebarContent"], .stChatInput textarea,
-[data-testid="stSelectboxVirtualDropdown"] { direction: rtl; text-align: right; }
-.stMarkdown, .stMarkdown :is(p, li, h1, h2, h3), .stHeading, .stHeading *,
-.stCaptionContainer, .stCaptionContainer *,
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * { text-align: right; }
-.stHeading h1 { font-size: 2rem; }
-.stCode, .stCode *, .stJson { direction: ltr; text-align: left; }
-.stMarkdown ul, .stMarkdown ol { padding-right: 1.5rem; padding-left: 0; }
-</style>"""
+MAX_REVERSED = 5
+STYLE = Path(__file__).resolve().parent / "ui" / "style.css"
 
 
 def start_conversation() -> None:
@@ -85,25 +78,28 @@ def show_table(sql: str, result: dict[str, Any], key: str) -> None:
     if result["rows"]:
         table = pd.DataFrame(result["rows"], columns=results.make_unique(result["columns"]))
         config = configure_columns(table, result["columns"])
-        st.dataframe(table, hide_index=True, column_config=config)
+        # The first column goes on the right. A wide table keeps its order, because it scrolls.
+        order = list(table.columns)[::-1] if len(table.columns) <= MAX_REVERSED else None
+        st.dataframe(table, hide_index=True, column_config=config, column_order=order)
         if result["truncated"]:
             st.caption(f"מוצגות {tools.MAX_ROWS} השורות הראשונות בלבד.")
         export = load_csv(sql)
         if "csv" in export:
             st.download_button(
-                "הורדת התוצאה כ-CSV", export["csv"], "result.csv", "text/csv", key=f"csv-{key}"
+                "הורדת התוצאה כ-CSV", export["csv"], "result.csv", "text/csv",
+                key=f"csv-{key}", icon=":material/download:",
             )
             if export["truncated"]:
                 st.caption(f"הקובץ כולל את {results.MAX_CSV_ROWS:,} השורות הראשונות.")
     else:
         st.caption("השאילתה לא החזירה שורות.")
-    with st.expander("SQL שהורץ"):
+    with st.expander("SQL שהורץ", icon=":material/code:"):
         st.code(sql, language="sql")
 
 
 def show_steps(steps: list[dict[str, Any]]) -> None:
     """Show every tool the agent used, with its arguments and what it returned."""
-    with st.expander(f"הצעדים של הסוכן ({len(steps)})"):
+    with st.expander(f"הצעדים של הסוכן ({len(steps)})", icon=":material/route:"):
         for number, step in enumerate(steps, start=1):
             failed = "error" in step["result"]
             st.markdown(f"**{number}.** `{step['tool']}` {'❌ נכשל' if failed else '✅'}")
@@ -111,48 +107,76 @@ def show_steps(steps: list[dict[str, Any]]) -> None:
             st.json(step["result"], expanded=failed)
 
 
-def show_turn(turn: dict[str, Any], key: str) -> None:
-    """Show one question and everything that belongs to its answer."""
-    with st.chat_message("user"):
-        st.markdown(results.format_answer(turn["question"]))
-    with st.chat_message("assistant"):
-        if "error" in turn:
-            st.error(turn["error"])
-        else:
+def show_question(question: str, key: str) -> None:
+    """Show the user's question."""
+    with st.container(key=f"question-{key}"):
+        st.markdown(results.format_answer(question))
+
+
+def show_answer(turn: dict[str, Any], key: str) -> None:
+    """Show the answer or the error, with everything that belongs to it."""
+    if "error" in turn:
+        st.error(turn["error"], icon=":material/error:")
+    else:
+        with st.container(key=f"text-{key}"):
             st.markdown(results.format_answer(turn["answer"]))
-            query = results.find_last_query(turn["steps"])
-            if query:
-                show_table(*query, key)
-            else:
-                st.caption("לא הורצה שאילתה, ולכן התשובה לא מבוססת על נתונים מהמסד.")
-        if turn["steps"]:
-            show_steps(turn["steps"])
-        st.caption(f"מודל: {turn['model']}")
+        query = results.find_last_query(turn["steps"])
+        if query:
+            show_table(*query, key)
+        else:
+            st.caption("לא הורצה שאילתה, ולכן התשובה לא מבוססת על נתונים מהמסד.")
+    if turn["steps"]:
+        show_steps(turn["steps"])
+    st.caption(f"מודל: {turn['model']}")
 
 
 def show_sidebar(models: list[str]) -> str:
     """Show the settings and the tables, and return the chosen model."""
     with st.sidebar:
-        st.button("שיחה חדשה", on_click=start_conversation, width="stretch")
-        model = st.selectbox("מודל", models)
-        st.subheader("מה יש במסד")
+        st.button("שיחה חדשה", on_click=start_conversation, width="stretch", type="primary",
+                  icon=":material/add_comment:")
+        model = st.selectbox("מודל", models, format_func=lambda name: name.split("/")[-1])
         dates = tools.run_select_query("SELECT MIN(date(OrderDate)), MAX(date(OrderDate)) FROM Orders")
         if "rows" in dates:
             first, last = (pd.Timestamp(day).strftime("%d/%m/%Y") for day in dates["rows"][0])
+            st.markdown("**תקופת הנתונים**")
             st.caption(f"הזמנות מ-{first} עד {last}. ״היום״ הוא תאריך ההזמנה האחרונה.")
-        for name in tools.list_tables().get("tables", []):
-            label = results.TABLE_LABELS.get(name)
-            st.markdown(f"- {label} (`{name}`)" if label else f"- `{name}`")
+        names = tools.list_tables().get("tables", [])
+        with st.expander(f"הטבלאות במסד ({len(names)})", icon=":material/database:"):
+            for name in names:
+                label = results.TABLE_LABELS.get(name)
+                st.markdown(f"{label}  \n`{name}`" if label else f"`{name}`")
     return model
 
 
+def show_header(small: bool) -> None:
+    """Show the title. It is small during a conversation, to leave room for the answers."""
+    with st.container(key="header-small" if small else "header"):
+        st.title("שאלות על המכירות, בלי SQL", anchor=False)
+        # The empty place removes the text at once, also while the agent works.
+        text = st.empty()
+        if not small:
+            text.markdown("שואלים בעברית, והסוכן בודק במסד הנתונים. ליד כל תשובה "
+                          "מופיעים הטבלה והשאילתה, כדי שאפשר יהיה לבדוק אותה.")
+
+
+def show_examples() -> None:
+    """Show the example questions as cards, two in a row."""
+    st.markdown("**אפשר להתחיל מאחת השאלות האלה**")
+    with st.container(key="examples"):
+        for example, icon in EXAMPLES.items():
+            st.button(example, icon=icon, on_click=choose_example, args=(example,), width="stretch")
+
+
 st.set_page_config(page_title="סוכן SQL למנהל מכירות", page_icon="📊")
-st.markdown(STYLE, unsafe_allow_html=True)
+st.html(STYLE)
 if "turns" not in st.session_state:
     start_conversation()
 
-st.title("שאלות על המכירות, בלי SQL")
-st.write("שאלו שאלה עסקית. הסוכן בודק את מסד הנתונים, ומציג את התשובה ואת השאילתה שהריץ.")
+typed = st.chat_input("שאלו שאלה, לדוגמה: מה היו ההכנסות בשנת 2022?")
+new_question = st.session_state.pop("example", None) or typed
+turns = st.session_state.turns
+show_header(small=bool(turns or new_question))
 
 available = results.get_models()
 if not available:
@@ -160,18 +184,20 @@ if not available:
     st.stop()
 chosen_model = show_sidebar(available)
 
-typed = st.chat_input("לדוגמה: מה היו ההכנסות בשנת 2022?")
-new_question = st.session_state.pop("example", None) or typed
+# The empty place removes the cards at once. Without it they stay on screen until the answer comes.
+start = st.empty()
+if not turns and not new_question:
+    with start.container():
+        show_examples()
 
-if not st.session_state.turns and not new_question:
-    for example in EXAMPLES:
-        st.button(example, on_click=choose_example, args=(example,), width="stretch")
-
-for index, past_turn in enumerate(st.session_state.turns):
-    show_turn(past_turn, str(index))
+for index, past_turn in enumerate(turns):
+    show_question(past_turn["question"], str(index))
+    show_answer(past_turn, str(index))
 
 if new_question:
+    number = str(len(turns))
+    show_question(new_question, number)
     with st.spinner("הסוכן בודק במסד הנתונים..."):
         outcome = answer_question(new_question, chosen_model)
-    st.session_state.turns.append({"question": new_question, "model": chosen_model, **outcome})
-    show_turn(st.session_state.turns[-1], str(len(st.session_state.turns) - 1))
+    turns.append({"question": new_question, "model": chosen_model, **outcome})
+    show_answer(turns[-1], number)
