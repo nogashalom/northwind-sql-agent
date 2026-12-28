@@ -57,6 +57,27 @@ def test_format_answer(text, expected):
     assert results.format_answer(text) == expected
 
 
+@pytest.mark.parametrize("text, expected", [
+    ("29\u202f123,626", "29,123.626"),  # was shown as 29,123,626, which is 1,000 times more
+    ("29\u202f123,62657746477", "29,123.62657746477"),
+    ("10\u202f532\u202f773,62", "10,532,773.62"),
+    ("29.123,626", "29,123.626"),
+    ("29\u202f123,626.", "29,123.626."),
+])
+def test_a_comma_before_the_decimals_becomes_a_point(text, expected):
+    assert results.format_answer(text) == expected
+
+
+@pytest.mark.parametrize("text", ["29,123,626", "29,123.626", "123,626", "2019,2020", "1.5, 2.5"])
+def test_a_comma_that_is_not_before_decimals_stays(text):
+    assert results.format_answer(text) == text
+
+
+def test_two_numbers_with_a_comma_between_them_stay_apart():
+    assert results.format_answer("1\u202f234,5\u202f678") == "1,234,5,678"
+    assert results.format_answer("1\u202f234, 5\u202f678") == "1,234, 5,678"
+
+
 @pytest.mark.parametrize("image", [
     "![x](https://example.com/?d=ALFKI)",
     "![](https://example.com/a.png)",

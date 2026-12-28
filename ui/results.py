@@ -154,6 +154,15 @@ STATUS_MESSAGES = {
 _IMAGE = re.compile(r"!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])?")
 
 
+# Special spaces that models put between thousands.
+_SPACE = r"\u00a0\u2007-\u2009\u202f"
+
+# A comma before the decimals, after a space or a point between thousands: 29 123,626.
+_DECIMAL_COMMA = re.compile(
+    rf"(?<![\d.,])(\d{{1,3}}(?:[{_SPACE}.]\d{{3}})+),(\d+)(?!\d|[{_SPACE}.,]\d)"
+)
+
+
 # 2021 and order 10248 are names, not quantities. "orders_per_year" is a quantity.
 _YEAR_OR_ID = re.compile(
     r"I[Dd]$|(?:^|_)id$|(?:^|_)(?<!per_)year$|(?<!Per)Year$|%Y|^שנה$|^מזהה"
@@ -181,8 +190,10 @@ def describe_error(error: Exception) -> str:
 def format_answer(text: str) -> str:
     """Make the model's text safe for Markdown and for right-to-left display."""
     text = _IMAGE.sub("(תמונה הוסרה)", text)
+    # Must come first: with only the next rule, 29 123,626 becomes 29,123,626.
+    text = _DECIMAL_COMMA.sub(lambda m: re.sub(r"\D", ",", m[1]) + "." + m[2], text)
     # A thin space between digits reverses the number in Hebrew text: 2 280 becomes 280 2.
-    text = re.sub(r"(?<=\d)[\u00a0\u2007-\u2009\u202f](?=\d{3}(?!\d))", ",", text)
+    text = re.sub(rf"(?<=\d)[{_SPACE}](?=\d{{3}}(?!\d))", ",", text)
     return text.replace("$", r"\$")
 
 

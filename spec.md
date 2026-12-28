@@ -65,4 +65,5 @@ The page is in Hebrew, right to left. It has:
 - The agent's steps: each tool, its arguments and what it returned.
 - In the sidebar: the choice of model and the list of tables.
 - A loading sign, and a clear message in Hebrew for every failure. Never a traceback.
+- Numbers in the answer use one format, 29,123.63, also if the model wrote 29 123,63.
 - No images from the model's answer, because the browser would load them from another site.
