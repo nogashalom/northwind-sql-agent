@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from openai.types.chat import ChatCompletionMessage
+from streamlit.runtime.scriptrunner import StopException
 from streamlit.testing.v1 import AppTest
 
 from agent.llm import LLMError
@@ -152,6 +153,43 @@ def test_provider_error_is_shown_and_the_conversation_continues(app, model):
     assert len(app.error) == 1 and "English" not in app.error[0].value
     asked = [m["content"] for m in model.requests[2][1] if m["role"] == "user"]
     assert asked == ["ראשונה", "שלישית"]
+
+
+def test_question_that_was_interrupted_does_not_disappear(app, model):
+    """Choosing another model during the wait restarts the page in the middle of the question."""
+    model.replies = [StopException(), reply("ב")]
+    app.chat_input[0].set_value("נקטעה").run()
+    app.selectbox[0].select("large").run()
+    assert "נקטעה" in texts(app)
+    assert "הופסקה" in app.error[0].value
+    app.chat_input[0].set_value("הבאה").run()
+    assert not app.exception
+    assert [m["content"] for m in model.requests[1][1] if m["role"] == "user"] == ["הבאה"]
+
+
+def test_answer_without_a_table_does_not_claim_that_nothing_was_read(app, model):
+    model.replies = [reply(sql="SELECT nope FROM Orders"), reply("תשובה")]
+    app.chat_input[0].set_value("שאלה").run()
+    assert "לא מבוססת על נתונים" not in texts(app)
+    assert "אין טבלה לבדיקה" in texts(app)
+
+
+def test_quantities_have_bars_but_a_single_row_does_not(app, model):
+    many = "SELECT 'a' AS CompanyName, 2 AS revenue UNION ALL SELECT 'b', 4"
+    model.replies = [reply(sql=many), reply("א"), reply(sql="SELECT 7 AS revenue"), reply("ב")]
+    app.chat_input[0].set_value("הרבה").run()
+    app.chat_input[0].set_value("אחת").run()
+    kinds = [json.loads(t.proto.columns)["revenue"]["type_config"] for t in app.dataframe]
+    assert [kind["type"] for kind in kinds] == ["progress", "number"]
+    assert (kinds[0]["min_value"], kinds[0]["max_value"]) == (0, 4)
+
+
+@pytest.mark.parametrize("values", ["-3 AS revenue UNION ALL SELECT 4", "0 AS revenue UNION ALL SELECT 0",
+                                    "NULL AS revenue UNION ALL SELECT 5"])
+def test_negative_zero_or_missing_values_do_not_break_the_table(app, model, values):
+    model.replies = [reply(sql=f"SELECT {values}"), reply("תשובה")]
+    app.chat_input[0].set_value("שאלה").run()
+    assert not app.exception and len(app.dataframe) == 1
 
 
 def test_step_limit_and_empty_answer_are_explained(app, model):

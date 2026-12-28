@@ -8,32 +8,56 @@
 .stCode, .stCode *, .stJson { direction: ltr; text-align: left; }
 .stMarkdown ul, .stMarkdown ol { padding-right: 1.5rem; padding-left: 0; }
 
-.stMainBlockContainer { padding-top: 4rem; }
+.stMainBlockContainer { padding-top: 4rem; max-width: 60rem; }
+[data-testid="stBottomBlockContainer"] { max-width: 60rem; }
 
-/* Header: a colored band on the first screen, one line during a conversation. */
-.st-key-header { background: #14504c; border-radius: 1rem; padding: 2rem 1.75rem; }
+/* Header: a sunset of reds on the first screen, one line during a conversation. */
+.st-key-header {
+  padding: 2.6rem 2.4rem; border-radius: 1.6rem;
+  background: radial-gradient(130% 190% at 0% 100%,
+    #ff9d7a 0%, #e4566a 26%, #a92a55 56%, #4a1440 100%);
+}
 .st-key-header :is(h1, p) { color: #ffffff; }
-.st-key-header h1 { font-size: 2.1rem; line-height: 1.2; padding: 0 0 0.6rem; }
-.st-key-header p { font-size: 1.05rem; line-height: 1.6; max-width: 34rem; }
-.st-key-header-small h1 { font-size: 1.15rem; padding: 0; }
+.st-key-header h1 { font-size: 3.2rem; font-weight: 800; line-height: 1.1; padding: 0 0 0.8rem; }
+.st-key-header p { font-size: 1.1rem; line-height: 1.65; max-width: 30rem; }
+.st-key-header-small h1 { font-size: 1.2rem; padding: 0; }
 
-/* Example questions: two cards in a row, one on a phone. */
-.st-key-examples { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-.st-key-examples button { min-height: 5rem; height: 100%; padding: 1rem; justify-content: flex-start; }
+/* Example questions: two cards in a row, one on a phone. The pink is see-through, for both modes. */
+.st-key-examples { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+.st-key-examples button {
+  min-height: 5rem; height: 100%; padding: 1rem 1.2rem; justify-content: flex-start;
+  border: 1px solid transparent; border-radius: 1.2rem;
+  background: linear-gradient(135deg, rgba(255, 140, 110, 0.2), rgba(200, 50, 95, 0.17));
+}
+.st-key-examples button:hover { border-color: #d6486a; }
 .st-key-examples button > div { justify-content: flex-start; gap: 0.75rem; }
 .st-key-examples button p { text-align: right; line-height: 1.45; }
-.st-key-examples [data-testid="stIconMaterial"] { color: #1f6f6b; font-size: 1.5rem; }
-@media (max-width: 640px) {
-  .st-key-examples { grid-template-columns: 1fr; }
-  .st-key-examples button { min-height: 3.5rem; }
-  .st-key-header { padding: 1.5rem 1.25rem; }
-  .st-key-header h1 { font-size: 1.6rem; }
-}
+.st-key-examples [data-testid="stIconMaterial"] { color: #d6486a; font-size: 1.5rem; }
 
 /* A question is a bubble; the answer is plain text, a little larger than the rest. */
 [class*="st-key-question-"] {
-  width: fit-content; max-width: 85%; margin-top: 1rem; padding: 0.7rem 1.1rem;
-  background: #1f6f6b; border-radius: 1rem 0.25rem 1rem 1rem;
+  width: fit-content; max-width: 85%; margin-top: 1rem; padding: 0.7rem 1.2rem;
+  background: linear-gradient(100deg, #b83358, #7a1f50); border-radius: 1.3rem 0.3rem 1.3rem 1.3rem;
 }
 [class*="st-key-question-"] p { color: #ffffff; }
 [class*="st-key-text-"] p { font-size: 1.08rem; line-height: 1.65; }
+
+/* Which tables the answer came from. */
+.path { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; direction: rtl; font-size: 0.9rem; }
+.path i { flex: 1; min-width: 1rem; max-width: 4rem; border-top: 2px dashed currentColor; opacity: 0.4; }
+.path b { font-weight: 500; padding: 0.15rem 0.75rem; border-radius: 1rem; background: rgba(214, 72, 106, 0.18); }
+
+@media (max-width: 640px) {
+  .st-key-header { padding: 1.7rem 1.4rem; }
+  .st-key-header h1 { font-size: 2.1rem; }
+  .st-key-examples { grid-template-columns: 1fr; }
+  .st-key-examples button { min-height: 3.6rem; }
+}
+
+/* The menu for the light or the dark mode, in Hebrew. Streamlit writes it in English only. */
+[data-testid^="stMainMenuItem-theme-"] { font-size: 0 !important; }
+[data-testid^="stMainMenuItem-theme-"]::after { font-size: 0.875rem; }
+[data-testid="stMainMenuItem-theme-System"]::after { content: "לפי המכשיר"; }
+[data-testid="stMainMenuItem-theme-Light"]::after { content: "בהיר"; }
+[data-testid="stMainMenuItem-theme-Dark"]::after { content: "כהה"; }
+[data-testid^="stMainMenuItem-"]:not([data-testid*="theme"]) { display: none; }

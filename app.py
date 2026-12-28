@@ -4,6 +4,7 @@ Settings: LLM_API_KEY, LLM_BASE_URL, and LLM_MODELS (names separated by commas) 
 Streamlit also reads them from .streamlit/secrets.toml, or from Secrets in the cloud.
 """
 
+import html
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +24,8 @@ EXAMPLES = {
     "מה שולי הרווח לכל מוצר?": ":material/percent:",
 }
 
-MAX_REVERSED = 5
+MAX_NARROW = 5
+INTERRUPTED = "השאלה הופסקה לפני שהגיעה תשובה. אפשר לשאול שוב."
 STYLE = Path(__file__).resolve().parent / "ui" / "style.css"
 
 
@@ -60,26 +62,41 @@ def load_csv(sql: str) -> dict[str, Any]:
 
 
 def configure_columns(table: pd.DataFrame, columns: list[str]) -> dict[str, Any]:
-    """Return how to show each column: a Hebrew header, and 1,420 orders but the year 2021."""
+    """Return how to show each column: a Hebrew header, bars for quantities, and the year 2021."""
     labels = results.make_unique([results.get_column_label(column) for column in columns])
     config = {}
     for name, column, label in zip(table.columns, columns, labels):
-        if pd.api.types.is_numeric_dtype(table[name]):
-            # "plain" can show 2019 as 2019.0000000000002, so years and IDs use %d.
-            number_format = "localized" if results.has_separator(column) else "%d"
-            config[name] = st.column_config.NumberColumn(label, format=number_format)
-        else:
+        values = table[name]
+        if not pd.api.types.is_numeric_dtype(values):
             config[name] = st.column_config.Column(label)
+        elif not results.has_separator(column):
+            # "plain" can show 2019 as 2019.0000000000002, so years and IDs use %d.
+            config[name] = st.column_config.NumberColumn(label, format="%d")
+        elif len(table) > 1 and len(columns) <= MAX_NARROW and values.min() >= 0 < values.max():
+            # Bars start at 0, so their length is the true ratio between the rows.
+            config[name] = st.column_config.ProgressColumn(
+                label, format="localized", min_value=0, max_value=float(values.max()))
+        else:
+            config[name] = st.column_config.NumberColumn(label, format="localized")
     return config
+
+
+def show_path(sql: str) -> None:
+    """Show which tables the answer came from, between the question and the answer."""
+    names = [results.TABLE_LABELS.get(name, name) for name in results.find_tables(sql)]
+    if names:
+        tables = "".join(f"<b>{html.escape(name)}</b>" for name in names)
+        st.html(f'<div class="path">השאלה<i></i>{tables}<i></i>התשובה</div>')
 
 
 def show_table(sql: str, result: dict[str, Any], key: str) -> None:
     """Show the rows of the last query, the CSV button and the SQL."""
+    show_path(sql)
     if result["rows"]:
         table = pd.DataFrame(result["rows"], columns=results.make_unique(result["columns"]))
         config = configure_columns(table, result["columns"])
         # The first column goes on the right. A wide table keeps its order, because it scrolls.
-        order = list(table.columns)[::-1] if len(table.columns) <= MAX_REVERSED else None
+        order = list(table.columns)[::-1] if len(table.columns) <= MAX_NARROW else None
         st.dataframe(table, hide_index=True, column_config=config, column_order=order)
         if result["truncated"]:
             st.caption(f"מוצגות {tools.MAX_ROWS} השורות הראשונות בלבד.")
@@ -124,7 +141,7 @@ def show_answer(turn: dict[str, Any], key: str) -> None:
         if query:
             show_table(*query, key)
         else:
-            st.caption("לא הורצה שאילתה, ולכן התשובה לא מבוססת על נתונים מהמסד.")
+            st.caption("לא הורצה שאילתה שהחזירה תוצאה, ולכן אין טבלה לבדיקה.")
     if turn["steps"]:
         show_steps(turn["steps"])
     st.caption(f"מודל: {turn['model']}")
@@ -197,7 +214,10 @@ for index, past_turn in enumerate(turns):
 if new_question:
     number = str(len(turns))
     show_question(new_question, number)
+    turn = {"question": new_question, "model": chosen_model, "steps": [], "error": INTERRUPTED}
+    # Saved before the wait: a click on the sidebar restarts the page and loses everything else.
+    turns.append(turn)
     with st.spinner("הסוכן בודק במסד הנתונים..."):
         outcome = answer_question(new_question, chosen_model)
-    turns.append({"question": new_question, "model": chosen_model, **outcome})
+    turns[-1] = {"question": new_question, "model": chosen_model, **outcome}
     show_answer(turns[-1], number)
