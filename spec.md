@@ -59,6 +59,7 @@ Writing to the database, complex charts, multiple agents.
 ## 8. App
 The page is in Hebrew, right to left. It has:
 - A chat, and a "new conversation" button that forgets it. The model sees the last 3 questions.
+- A title and one line that say what the agent does and how to ask: write, or click a chart.
 - A first screen with numbers from the database: orders per year, the leading countries and the
   leading categories. They come from fixed queries, not from the model. A click on a bar asks the
   agent about it. The first screen disappears after the first question.

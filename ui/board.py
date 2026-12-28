@@ -99,7 +99,7 @@ def build_chart(chart: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
     inside = {"align": "left", "dx": 8} if config["horizontal"] else {"baseline": "top", "dy": 8}
     is_dark = [{"param": "over", "empty": False}, {"test": f"datum.value === {largest}"}]
     return {
-        "height": 145,
+        "height": 128,
         "background": "transparent",
         "data": {"values": rows},
         "encoding": {"x": x, "y": y},

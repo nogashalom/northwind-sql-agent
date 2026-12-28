@@ -182,7 +182,7 @@ def show_answer(turn: dict[str, Any], key: str) -> None:
 def show_top(models: list[str], totals: dict[str, Any], started: bool) -> str:
     """Show the title, the model and the tables in one line, and return the chosen model."""
     with st.container(key="top", horizontal=True, vertical_alignment="center"):
-        st.title("שאלות על המכירות, בלי SQL", anchor=False)
+        st.title("סוכן המכירות", anchor=False)
         if started:
             st.button("שיחה חדשה", on_click=start_conversation, type="primary",
                       icon=":material/add_comment:")
@@ -209,7 +209,9 @@ def show_chart(chart: str, rows: list[dict[str, Any]]) -> None:
 
 def show_board(totals: dict[str, Any], charts: dict[str, list[dict[str, Any]]]) -> None:
     """Show the first screen: numbers from the database, and example questions."""
-    st.header("לוחצים על נתון, והסוכן מסביר", anchor=False)
+    st.header("מה תרצו לדעת על המכירות?", anchor=False)
+    st.markdown("אני קורא את נתוני ההזמנות, הלקוחות והמוצרים, ועונה לכם בעברית. "
+                "כתבו לי שאלה למטה, או לחצו על עמודה בגרף, ותראו גם איך הגעתי לתשובה.")
     # The first column is on the right.
     number, years = st.columns([1, 1.9])
     with number, st.container(key="tile-total"):
@@ -255,12 +257,12 @@ def ask_agent(question: str, model: str, wait: Any, panel: Any) -> dict[str, Any
             "seconds": max(1, round(time.monotonic() - began))}
 
 
-st.set_page_config(page_title="סוכן SQL למנהל מכירות", page_icon="📊", layout="wide")
+st.set_page_config(page_title="סוכן המכירות", page_icon="📊", layout="wide")
 st.html(STYLE)
 if "turns" not in st.session_state:
     start_conversation()
 
-typed = st.chat_input("שאלו כל דבר על המכירות")
+typed = st.chat_input("כתבו שאלה, למשל: מה היו ההכנסות בשנת 2022?")
 new_question = st.session_state.pop("example", None) or typed
 turns = st.session_state.turns
 started = bool(turns or new_question)
