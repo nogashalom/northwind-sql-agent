@@ -163,6 +163,10 @@ _DECIMAL_COMMA = re.compile(
 )
 
 
+# A minus that opens a number: -5.2% but not the hyphen in 10-20 or before a year in Hebrew.
+_NEGATIVE = re.compile(r"(?<![\w.,-])[-\u2212]\$?\d[\d.,]*(?<![.,])%?")
+
+
 # 2021 and order 10248 are names, not quantities. "orders_per_year" is a quantity.
 _YEAR_OR_ID = re.compile(
     r"I[Dd]$|(?:^|_)id$|(?:^|_)(?<!per_)year$|(?<!Per)Year$|%Y|^שנה$|^מזהה"
@@ -194,6 +198,8 @@ def format_answer(text: str) -> str:
     text = _DECIMAL_COMMA.sub(lambda m: re.sub(r"\D", ",", m[1]) + "." + m[2], text)
     # A thin space between digits reverses the number in Hebrew text: 2 280 becomes 280 2.
     text = re.sub(rf"(?<=\d)[{_SPACE}](?=\d{{3}}(?!\d))", ",", text)
+    # In Hebrew text the minus moves to the other side. The two signs keep the number as it is.
+    text = _NEGATIVE.sub("\u2066\\g<0>\u2069", text)
     return text.replace("$", r"\$")
 
 
@@ -203,6 +209,20 @@ def find_last_query(steps: list[dict[str, Any]]) -> tuple[str, dict[str, Any]] |
         if step["tool"] == "run_select_query" and "error" not in step["result"]:
             return json.loads(step["arguments"])["sql"], step["result"]
     return None
+
+
+def find_tables(sql: str) -> list[str]:
+    """Return the tables that a query reads, from SQLite's own plan. Does not run the query."""
+    if tools.check_select_only(sql) is not None:
+        return []
+    try:
+        with closing(tools._connect()) as conn:
+            # A table and its indexes start at different pages, and the plan names the page.
+            pages = dict(conn.execute("SELECT rootpage, tbl_name FROM sqlite_master"))
+            plan = conn.execute(f"EXPLAIN {sql}").fetchall()
+    except sqlite3.Error:
+        return []
+    return sorted({pages[row[3]] for row in plan if row[1] == "OpenRead" and row[3] in pages})
 
 
 def make_unique(columns: list[str]) -> list[str]:
