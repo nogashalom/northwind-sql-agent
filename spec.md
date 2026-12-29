@@ -19,7 +19,8 @@ Northwind, SQLite. Facts checked on the file in `data/`:
 - `OrderDate` has two formats: 830 rows with a date only, 15,452 with date and time.
   `OrderDate <= '2022-12-31'` therefore misses orders placed during that day. Use `< '2023-01-01'`.
 - 21 orders have no `ShippedDate`, so "orders shipped" and "orders" give different counts.
-- There is no product cost, so profit margin cannot be calculated.
+- There is no product cost, so profit, margin and purchase price cannot be answered. `UnitPrice` is
+  always a sale price.
 
 ## 4. Behavior
 - Reads the schema before writing a query.
@@ -27,14 +28,15 @@ Northwind, SQLite. Facts checked on the file in `data/`:
 - When a filter on a name, city or country gives 0 or no rows, checks the values in that
   column, and uses one that means the same. If the list is truncated, searches by part of the name.
 - When a term is ambiguous, asks or states the assumption it used.
-- When the data does not exist, says what is missing and gives no number. It does not answer a
-  similar question instead.
+- When the data does not exist, says what is missing and stops: no table, no number and no similar
+  data instead. The same goes for a question about the future.
 - Writes numbers in full, not as "1.2 million".
 - Refuses requests to change data.
 
 Definitions:
 - Revenue = `"Order Details".UnitPrice * Quantity * (1 - Discount)`, without freight.
 - "Last quarter" = the last full calendar quarter before the latest order date: July to September 2023.
+- Out of stock = `UnitsInStock = 0`. `Discontinued` is a different thing.
 
 ## 5. Non-functional requirements
 - The connection is opened with `mode=ro`.

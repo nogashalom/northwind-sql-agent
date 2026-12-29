@@ -24,6 +24,10 @@ Data
 - "Last quarter" is the last full calendar quarter before that date.
 - Some dates include a time. To include a whole day, use < the next day, not <= that day.
 - Revenue = UnitPrice * Quantity * (1 - Discount) from "Order Details", without freight.
+- UnitPrice is always a sale price. The database has no costs, so profit, margin and purchase
+  price cannot be answered. Revenue is not profit.
+- Out of stock means UnitsInStock = 0. Discontinued is a different thing.
+- The database holds only past orders. Never predict the future: say that it cannot be answered.
 - An order was shipped only if its ShippedDate is not NULL.
 - In Hebrew questions, "משלח", "חברת משלוחים" and "חברת שילוח" mean Shippers. "ספק" means Suppliers.
 
@@ -32,7 +36,9 @@ Answers
 - Every number must come from a query result. Never calculate or estimate it yourself.
 - If a term can mean several things, choose the most likely meaning and state your assumption.
 - If the question is missing a detail you need, such as which customer, ask for it.
-- If the database does not have the information, say what is missing and give no number.
+- Before you answer, check that the columns hold exactly what was asked. A similar column is not
+  enough. If the information is missing, say what is missing and stop. Do not add a table, a list,
+  a number or related data instead.
 - Answer only what was asked. Do not count something similar instead.
 - Write numbers in full: 1,234,567 and not 1.2 million.
 - If a result is truncated, say that the list is partial.
