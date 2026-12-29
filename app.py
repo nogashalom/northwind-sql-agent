@@ -27,6 +27,7 @@ EXAMPLES = {
 }
 
 MAX_NARROW = 5
+PLACEHOLDER = "כתבו שאלה, למשל: מה היו ההכנסות בשנת 2022?"
 TOTAL_QUESTION = "מי חמשת הלקוחות עם הכי הרבה הזמנות?"
 INTERRUPTED = "השאלה הופסקה לפני שהגיעה תשובה. אפשר לשאול שוב."
 STYLE = Path(__file__).resolve().parent / "ui" / "style.css"
@@ -41,6 +42,11 @@ def start_conversation() -> None:
 def choose_example(question: str) -> None:
     """Remember the example that was clicked, so this run answers it."""
     st.session_state.example = question
+
+
+def choose_first() -> None:
+    """Remember the question that was written on the first screen."""
+    choose_example(st.session_state["first-question"])
 
 
 def choose_bar(chart: str) -> None:
@@ -211,7 +217,11 @@ def show_board(totals: dict[str, Any], charts: dict[str, list[dict[str, Any]]]) 
     """Show the first screen: numbers from the database, and example questions."""
     st.header("מה תרצו לדעת על המכירות?", anchor=False)
     st.markdown("אני קורא את נתוני ההזמנות, הלקוחות והמוצרים, ועונה לכם בעברית. "
-                "כתבו לי שאלה למטה, או לחצו על עמודה בגרף, ותראו גם איך הגעתי לתשובה.")
+                "כתבו לי שאלה, או לחצו על עמודה בגרף, ותראו גם איך הגעתי לתשובה.")
+    # Inside a container. An input at the bottom of the window makes Streamlit scroll down, and
+    # on a small screen the page would open without its title.
+    with st.container(key="first"):
+        st.chat_input(PLACEHOLDER, key="first-question", on_submit=choose_first)
     # The first column is on the right.
     number, years = st.columns([1, 1.9])
     with number, st.container(key="tile-total"):
@@ -262,10 +272,11 @@ st.html(STYLE)
 if "turns" not in st.session_state:
     start_conversation()
 
-typed = st.chat_input("כתבו שאלה, למשל: מה היו ההכנסות בשנת 2022?")
-new_question = st.session_state.pop("example", None) or typed
 turns = st.session_state.turns
+new_question = st.session_state.pop("example", None)
 started = bool(turns or new_question)
+if started:
+    new_question = st.chat_input(PLACEHOLDER) or new_question
 
 available = results.get_models()
 if not available:

@@ -138,6 +138,17 @@ def test_board_shows_the_data_only_before_the_first_question(app, model):
     assert len(app.get("vega_lite_chart")) == 0
 
 
+def test_first_screen_opens_at_the_top(app, model):
+    """An input at the bottom of the window makes Streamlit scroll down and hide the title."""
+    assert len(app.main.chat_input) == 1
+    assert app.chat_input[0].key == "first-question"
+    model.replies = [reply("א")]
+    app.chat_input[0].set_value("ראשונה").run()
+    assert not app.exception
+    assert "ראשונה" in texts(app)
+    assert [box.key for box in app.chat_input] == [None]
+
+
 def test_first_screen_says_how_to_ask(app):
     """A new visitor has to know that there are two ways: to write, or to click a chart."""
     assert "כתבו לי שאלה" in texts(app) and "לחצו על עמודה" in texts(app)
