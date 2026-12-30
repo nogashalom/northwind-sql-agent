@@ -1,6 +1,6 @@
 /* The look of the page. light-dark(a, b) is a in the light mode and b in the dark mode. */
 .stApp {
-  --sky: light-dark(#e3f1fd, #0f1d2c);      /* the page of the board */
+  --sky: light-dark(#e3f1fd, #0f1d2c);      /* the first screen */
   --panel: light-dark(#cbe5fb, #162c42);    /* the agent's panel */
   --page: light-dark(#ffffff, #0f1d2c);     /* the page of the conversation */
   --tile: light-dark(#ffffff, #18293b);
@@ -23,7 +23,7 @@
 [data-testid="stVegaLiteChart"], [data-testid="stVegaLiteChart"] * { direction: ltr; }
 .stMarkdown ul, .stMarkdown ol { padding-right: 1.5rem; padding-left: 0; }
 
-/* The board: the first screen. */
+/* The page. */
 .stApp, [data-testid="stBottom"] > div { background: var(--sky); }
 [data-testid="stHeader"] { height: 2.8rem; min-height: 0; background: var(--sky); }
 [data-testid="stStatusWidget"] { display: none; }  /* "Stop" and "Running", in English */
@@ -38,20 +38,47 @@
 .st-key-top h1 { font-size: 1.1rem; font-weight: 600; padding: 0; white-space: nowrap; }
 .st-key-top button { border-radius: 2rem; }
 
-[class*="st-key-tile-"] { height: 100%; padding: 1.1rem 1.4rem; border-radius: 1.5rem; gap: 0.4rem; }
-[class*="st-key-tile-"] p { line-height: 1.5; }
-.st-key-tile-total { background: var(--blue); }
-.st-key-tile-years { background: var(--tile); }
-.st-key-tile-countries { background: var(--green-soft); }
-.st-key-tile-categories { background: var(--gray-soft); }
-.total { direction: rtl; font-size: 3.7rem; font-weight: 600; line-height: 1.1; }
-.st-key-tile-total button { margin-top: 0.6rem; border: 0; border-radius: 2rem; background: var(--tile); }
+/* The first screen: a place to write in the middle, and question cards under it. */
+.st-key-start { max-width: 50rem; margin: 0 auto; padding-top: min(9vh, 5rem); }
+.st-key-start .stHeading *, .st-key-start > [data-testid="stElementContainer"] p { text-align: center; }
+.st-key-start .stHeading h2 { font-size: 2.4rem; line-height: 1.2; }
+.st-key-start .stChatInput > div { box-shadow: 0 10px 34px rgba(36, 104, 173, 0.14); }
+.st-key-examples { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem; }
+.st-key-examples button {
+  height: 100%; min-height: 5.2rem; padding: 0.9rem 1rem; justify-content: flex-start;
+  border: 0; border-radius: 1.2rem; background: var(--tile);
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+.st-key-examples button > div { justify-content: flex-start; gap: 0.7rem; width: 100%; }
+.st-key-examples button p { text-align: right; line-height: 1.45; }
+.st-key-examples [data-testid="stIconMaterial"] { color: var(--green-strong); font-size: 1.5rem; }
+.st-key-examples button:hover { transform: translateY(-3px); background: var(--green-soft); }
 
-.st-key-examples { direction: rtl; gap: 0.6rem; }
-.st-key-examples { gap: 0.5rem; }
-.st-key-examples button p { font-size: 0.86rem; }
-.st-key-examples button { padding: 0.25rem 0.8rem; border: 1px solid var(--line); border-radius: 2rem; background: transparent; }
-.st-key-examples button:hover { background: var(--tile); }
+/* The answer as a chart. */
+[class*="st-key-time-"], [class*="st-key-ranking-"], [class*="st-key-number-"] {
+  padding: 1.1rem 1.3rem; border-radius: 1.5rem; gap: 0.6rem;
+}
+[class*="st-key-time-"] { background: var(--sky); }
+[class*="st-key-ranking-"] { background: var(--green-soft); }
+[class*="st-key-number-"] { background: var(--blue); }
+[class*="st-key-choices-"], [class*="st-key-details-"] { direction: rtl; gap: 0.5rem; }
+[class*="st-key-details-"] button { border-radius: 2rem; }
+[class*="st-key-details-"] button p { font-size: 0.88rem; }
+[data-testid="stPopoverBody"] { max-width: min(92vw, 44rem); }
+[data-testid="stButtonGroup"] { direction: rtl; }
+[data-testid="stButtonGroup"] button { margin: 0 0 0 0.3rem !important; border-radius: 2rem !important; border: 1px solid var(--line) !important; }
+[class*="st-key-choices-"]:empty { display: none; }
+.total { direction: rtl; font-size: clamp(2.2rem, 6vw, 3.7rem); font-weight: 600; line-height: 1.15; }
+.stApp:has(.st-key-panel) [data-testid="stVegaLiteChart"] { animation: reveal-left 0.9s ease-out both; }
+.stApp:has(.st-key-panel) [class*="st-key-time-"] [data-testid="stVegaLiteChart"] { animation-name: reveal-right; }
+@keyframes reveal-left { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+@keyframes reveal-right { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@media (max-width: 640px) {
+  .st-key-examples { grid-template-columns: 1fr; gap: 0.5rem; }
+  .st-key-examples button { min-height: 3.2rem; padding: 0.6rem 0.9rem; }
+  .st-key-start { padding-top: 0.5rem; }
+  .st-key-start .stHeading h2 { font-size: 1.8rem; }
+}
 
 /* The conversation: talk on the right, the agent's work on the left. */
 .stApp:has(.st-key-panel), .stApp:has(.st-key-panel) :is([data-testid="stHeader"], [data-testid="stBottom"] > div) {
@@ -98,7 +125,10 @@
 @keyframes pulse {
   50% { box-shadow: 0 0 0 4px var(--green-strong), 0 0 0 16px color-mix(in srgb, var(--green) 35%, transparent); }
 }
-@media (prefers-reduced-motion: reduce) { .activity li.now::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .activity li.now::after, .stApp:has(.st-key-panel) [data-testid="stVegaLiteChart"] { animation: none; }
+  .st-key-examples button { transition: none; }
+}
 
 @media (min-width: 900px) {
   .stApp:has(.st-key-panel), .stApp:has(.st-key-panel) :is([data-testid="stHeader"], [data-testid="stBottom"] > div) {

@@ -208,6 +208,15 @@ def format_date(day: str) -> str:
     return "/".join(reversed(day.split("-")))
 
 
+def load_period() -> tuple[str, str] | None:
+    """Return the first and the last order date in the database."""
+    result = tools.run_select_query("SELECT MIN(date(OrderDate)), MAX(date(OrderDate)) FROM Orders")
+    if "error" in result:
+        return None
+    first, last = result["rows"][0]
+    return format_date(first), format_date(last)
+
+
 def find_last_query(steps: list[dict[str, Any]]) -> tuple[str, dict[str, Any]] | None:
     """Return the SQL and the result of the last query that succeeded."""
     for step in reversed(steps):

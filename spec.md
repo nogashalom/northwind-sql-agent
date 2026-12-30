@@ -61,17 +61,20 @@ Writing to the database, complex charts, multiple agents.
 ## 8. App
 The page is in Hebrew, right to left. It has:
 - A chat, and a "new conversation" button that forgets it. The model sees the last 3 questions.
-- A title and one line that say what the agent does and how to ask: write, or click a chart.
+- A first screen with only a title, a place to write and 6 example questions as cards. It has no
+  data: every number on the page comes from an answer. It disappears after the first question.
   The page opens at the top on every screen size, with the title and the place to write in view.
-- A first screen with numbers from the database: orders per year, the leading countries and the
-  leading categories. They come from fixed queries, not from the model. A click on a bar asks the
-  agent about it. The first screen disappears after the first question.
-- 4 example questions.
 - While the agent works, a panel shows every step as it happens: the tool, the SQL and what came back.
   It stays after the answer. On a phone it is shown only during the work.
-- For every answer: a summary sentence, a result table, the SQL that ran and a CSV download of up to
-  10,000 rows. If no query gave a result, the page says so. A line above the table names the
+- For every answer: a summary sentence, the result, the SQL that ran and a CSV download of up to
+  10,000 rows. If no query gave a result, the page says so. A line above the result names the
   tables that the query read.
+- The result is a chart when one fits, and the table is one click away:
+  - One value: a large number.
+  - Years or months in order: a line, or bars for up to 12 points.
+  - Up to two text columns and a quantity: bars, for the first 12 rows. Bars start at 0. A click on
+    a bar shows how far the others are from it, in percent. This does not ask the model again.
+  - Anything else, and any result with a missing or a negative value: only the table.
 - In a table of up to 5 columns the first column is on the right, and quantities have bars from 0.
 - The agent's steps: each tool, its arguments and what it returned.
 - At the top: the choice of model, the dates of the data and the list of tables.
