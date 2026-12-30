@@ -1,9 +1,23 @@
 [client]
 showErrorDetails = "none"
-toolbarMode = "minimal"
+# "viewer" shows the menu where a visitor can choose the light or the dark mode.
+toolbarMode = "viewer"
 
 [browser]
 gatherUsageStats = false
 
 [theme]
-primaryColor = "#1f6f6b"
+font = "Rubik:https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap, sans-serif"
+baseRadius = "1rem"
+
+[theme.light]
+primaryColor = "#2468ad"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#e3f1fd"
+textColor = "#15304c"
+
+[theme.dark]
+primaryColor = "#3b7fc4"
+backgroundColor = "#0f1d2c"
+secondaryBackgroundColor = "#1b2f44"
+textColor = "#e8f1f9"

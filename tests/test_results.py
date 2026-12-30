@@ -57,6 +57,52 @@ def test_format_answer(text, expected):
     assert results.format_answer(text) == expected
 
 
+@pytest.mark.parametrize("text, expected", [
+    ("29\u202f123,626", "29,123.626"),  # was shown as 29,123,626, which is 1,000 times more
+    ("29\u202f123,62657746477", "29,123.62657746477"),
+    ("10\u202f532\u202f773,62", "10,532,773.62"),
+    ("29.123,626", "29,123.626"),
+    ("29\u202f123,626.", "29,123.626."),
+])
+def test_a_comma_before_the_decimals_becomes_a_point(text, expected):
+    assert results.format_answer(text) == expected
+
+
+@pytest.mark.parametrize("text", ["29,123,626", "29,123.626", "123,626", "2019,2020", "1.5, 2.5"])
+def test_a_comma_that_is_not_before_decimals_stays(text):
+    assert results.format_answer(text) == text
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("שינוי של -5.2% בשנה", "שינוי של \u2066-5.2%\u2069 בשנה"),
+    ("(-1,234)", "(\u2066-1,234\u2069)"),
+    ("ירידה: \u221212%", "ירידה: \u2066\u221212%\u2069"),
+    ("**-5%**", "**\u2066-5%\u2069**"),
+    ("מ-2019 עד 2022, 10-20, 2023-10-28", "מ-2019 עד 2022, 10-20, 2023-10-28"),
+    ("- 5 לקוחות", "- 5 לקוחות"),
+])
+def test_minus_stays_on_the_left_of_the_number(text, expected):
+    assert results.format_answer(text) == expected
+
+
+@pytest.mark.parametrize("sql, tables", [
+    ("SELECT COUNT(*) FROM Orders", ["Orders"]),
+    ('SELECT 1 AS Orders FROM "Order Details" JOIN Products USING (ProductID)',
+     ["Order Details", "Products"]),
+    ("WITH t AS (SELECT City FROM Customers) SELECT * FROM t", ["Customers"]),
+    (('SELECT Orders.OrderID FROM Orders JOIN "Order Details" USING (OrderID) '
+      "JOIN Customers USING (CustomerID)"), ["Customers", "Order Details", "Orders"]),
+    ("SELECT 'Orders'", []), ("SELECT nope FROM Orders", []), ("DELETE FROM Orders", []),
+])
+def test_tables_that_a_query_reads(sql, tables):
+    assert results.find_tables(sql) == tables
+
+
+def test_two_numbers_with_a_comma_between_them_stay_apart():
+    assert results.format_answer("1\u202f234,5\u202f678") == "1,234,5,678"
+    assert results.format_answer("1\u202f234, 5\u202f678") == "1,234, 5,678"
+
+
 @pytest.mark.parametrize("image", [
     "![x](https://example.com/?d=ALFKI)",
     "![](https://example.com/a.png)",
@@ -72,6 +118,10 @@ def test_an_image_in_the_answer_is_removed(image):
 def test_a_link_and_an_exclamation_mark_stay():
     text = "שלום! [קישור](https://example.com)"
     assert results.format_answer(text) == text
+
+
+def test_date_is_written_day_first():
+    assert results.format_date("2023-10-28") == "28/10/2023"
 
 
 def test_last_successful_query_is_found():

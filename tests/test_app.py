@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from openai.types.chat import ChatCompletionMessage
+from streamlit.runtime.scriptrunner import StopException
 from streamlit.testing.v1 import AppTest
 
 from agent.llm import LLMError
@@ -57,7 +58,7 @@ def texts(page):
 
 
 def test_first_screen_has_examples_models_and_tables(app):
-    assert len(app.main.button) == 4
+    assert len(app.main.button) == 5
     assert app.selectbox[0].options == ["small", "large"]
     assert "Order Details" in texts(app)
     assert "28/10/2023" in texts(app)
@@ -70,7 +71,7 @@ def test_answer_shows_the_table_the_sql_and_the_steps(app, model):
     assert not app.exception
     assert "יש 93 לקוחות" in texts(app)
     assert app.dataframe[0].value["customers"].tolist() == [93]
-    assert [box.label for box in app.expander] == ["SQL שהורץ", "הצעדים של הסוכן (1)"]
+    assert [box.label for box in app.main.expander] == ["SQL שהורץ", "הצעדים של הסוכן (1)"]
     assert app.code[0].value == sql
     assert len(app.get("download_button")) == 1
 
@@ -98,10 +99,10 @@ def test_table_headers_are_in_hebrew_and_not_repeated(app, model):
 
 def test_example_button_asks_its_question(app, model):
     model.replies = [reply("אין במסד עלות מוצר")]
-    app.main.button[3].click().run()
+    app.main.button[4].click().run()
     assert model.requests[0][1][-1]["content"] == "מה שולי הרווח לכל מוצר?"
     assert "לא הורצה שאילתה" in texts(app)
-    assert len(app.main.button) == 0
+    assert [button.label for button in app.main.button] == ["שיחה חדשה"]
 
 
 def test_second_question_continues_and_new_conversation_forgets(app, model):
@@ -109,10 +110,83 @@ def test_second_question_continues_and_new_conversation_forgets(app, model):
     app.chat_input[0].set_value("ראשונה").run()
     app.chat_input[0].set_value("שנייה").run()
     assert "ראשונה" in [m["content"] for m in model.requests[1][1]]
-    app.sidebar.button[0].click().run()
-    assert len(app.main.button) == 4
+    app.main.button[0].click().run()
+    assert len(app.main.button) == 5
     app.chat_input[0].set_value("שלישית").run()
     assert "ראשונה" not in [m["content"] for m in model.requests[2][1]]
+
+
+def test_first_column_is_on_the_right_only_in_a_narrow_table(app, model):
+    narrow, wide = "SELECT 1 AS a, 2 AS b", "SELECT 1 a, 2 b, 3 c, 4 d, 5 e, 6 f"
+    model.replies = [reply(sql=narrow), reply("א"), reply(sql=wide), reply("ב")]
+    app.chat_input[0].set_value("צרה").run()
+    app.chat_input[0].set_value("רחבה").run()
+    assert not app.exception
+    assert [list(table.proto.column_order) for table in app.dataframe] == [["b", "a"], []]
+
+
+def panel(page):
+    """Return the text of the panel that shows what the agent did."""
+    return next(item.proto.body for item in page.get("html") if "activity" in item.proto.body)
+
+
+def test_board_shows_the_data_only_before_the_first_question(app, model):
+    model.replies = [reply("א")]
+    assert "16,282" in " ".join(item.proto.body for item in app.get("html"))
+    assert len(app.get("vega_lite_chart")) == 3
+    app.chat_input[0].set_value("שאלה").run()
+    assert len(app.get("vega_lite_chart")) == 0
+
+
+def test_first_screen_opens_at_the_top(app, model):
+    """An input at the bottom of the window makes Streamlit scroll down and hide the title."""
+    assert len(app.main.chat_input) == 1
+    assert app.chat_input[0].key == "first-question"
+    model.replies = [reply("א")]
+    app.chat_input[0].set_value("ראשונה").run()
+    assert not app.exception
+    assert "ראשונה" in texts(app)
+    assert [box.key for box in app.chat_input] == [None]
+
+
+def test_first_screen_says_how_to_ask(app):
+    """A new visitor has to know that there are two ways: to write, or to click a chart."""
+    assert "כתבו לי שאלה" in texts(app) and "לחצו על עמודה" in texts(app)
+
+
+def test_panel_shows_what_the_agent_did(app, model):
+    model.replies = [reply(sql="SELECT 1 < 2 AS a"), reply(sql="SELECT nope"), reply("תשובה")]
+    app.chat_input[0].set_value("שאלה").run()
+    shown = panel(app)
+    assert "מה הסוכן עשה" in shown and "ניסח תשובה" in shown
+    assert "SELECT 1 &lt; 2 AS a" in shown and "קיבל שורה אחת" in shown
+    assert 'class="failed"' in shown and 'class="now"' not in shown
+
+
+def test_steps_before_a_provider_error_are_kept(app, model):
+    model.replies = [reply(sql="SELECT 1"), LLMError("English text")]
+    app.chat_input[0].set_value("שאלה").run()
+    assert "נעצר בלי תשובה" in panel(app) and "SELECT 1" in panel(app)
+
+
+def test_steps_are_shown_while_the_agent_works(model, monkeypatch):
+    """Every request and every tool changes the panel, before the answer is ready."""
+    from ui import activity
+    shown = []
+    real = activity.render_steps
+    monkeypatch.setattr(activity, "render_steps", lambda steps, end=None: shown.append(
+        ([step["result"] is None for step in steps], end)) or real(steps, end))
+    model.replies = [reply(sql="SELECT 1"), reply("תשובה")]
+    page = AppTest.from_file(APP, default_timeout=20).run()
+    page.chat_input[0].set_value("שאלה").run()
+    assert not page.exception
+    assert [running for running, end in shown if end is None] == [[], [], [True], [False]]
+
+
+def test_number_with_a_decimal_comma_is_right_on_the_page(app, model):
+    model.replies = [reply("הממוצע הוא 29\u202f123,626")]
+    app.chat_input[0].set_value("שאלה").run()
+    assert "29,123.626" in texts(app)
 
 
 def test_the_chosen_model_is_used(app, model):
@@ -130,6 +204,43 @@ def test_provider_error_is_shown_and_the_conversation_continues(app, model):
     assert len(app.error) == 1 and "English" not in app.error[0].value
     asked = [m["content"] for m in model.requests[2][1] if m["role"] == "user"]
     assert asked == ["ראשונה", "שלישית"]
+
+
+def test_question_that_was_interrupted_does_not_disappear(app, model):
+    """Choosing another model during the wait restarts the page in the middle of the question."""
+    model.replies = [StopException(), reply("ב")]
+    app.chat_input[0].set_value("נקטעה").run()
+    app.selectbox[0].select("large").run()
+    assert "נקטעה" in texts(app)
+    assert "הופסקה" in app.error[0].value
+    app.chat_input[0].set_value("הבאה").run()
+    assert not app.exception
+    assert [m["content"] for m in model.requests[1][1] if m["role"] == "user"] == ["הבאה"]
+
+
+def test_answer_without_a_table_does_not_claim_that_nothing_was_read(app, model):
+    model.replies = [reply(sql="SELECT nope FROM Orders"), reply("תשובה")]
+    app.chat_input[0].set_value("שאלה").run()
+    assert "לא מבוססת על נתונים" not in texts(app)
+    assert "אין טבלה לבדיקה" in texts(app)
+
+
+def test_quantities_have_bars_but_a_single_row_does_not(app, model):
+    many = "SELECT 'a' AS CompanyName, 2 AS revenue UNION ALL SELECT 'b', 4"
+    model.replies = [reply(sql=many), reply("א"), reply(sql="SELECT 7 AS revenue"), reply("ב")]
+    app.chat_input[0].set_value("הרבה").run()
+    app.chat_input[0].set_value("אחת").run()
+    kinds = [json.loads(t.proto.columns)["revenue"]["type_config"] for t in app.dataframe]
+    assert [kind["type"] for kind in kinds] == ["progress", "number"]
+    assert (kinds[0]["min_value"], kinds[0]["max_value"]) == (0, 4)
+
+
+@pytest.mark.parametrize("values", ["-3 AS revenue UNION ALL SELECT 4", "0 AS revenue UNION ALL SELECT 0",
+                                    "NULL AS revenue UNION ALL SELECT 5"])
+def test_negative_zero_or_missing_values_do_not_break_the_table(app, model, values):
+    model.replies = [reply(sql=f"SELECT {values}"), reply("תשובה")]
+    app.chat_input[0].set_value("שאלה").run()
+    assert not app.exception and len(app.dataframe) == 1
 
 
 def test_step_limit_and_empty_answer_are_explained(app, model):

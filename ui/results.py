@@ -144,7 +144,7 @@ COLUMN_LABELS = {
 
 STATUS_MESSAGES = {
     401: "המפתח של ספק המודל לא תקין. צריך לבדוק את ההגדרה LLM_API_KEY.",
-    404: "המודל שנבחר לא נמצא אצל הספק. אפשר לבחור מודל אחר בסרגל הצד.",
+    404: "המודל שנבחר לא נמצא אצל הספק. אפשר לבחור מודל אחר למעלה.",
     413: "השיחה ארוכה מדי עבור המודל. לחצו על ״שיחה חדשה״ ושאלו שוב.",
     429: "הגענו למגבלת השימוש של ספק המודל. חכו דקה ונסו שוב, או בחרו מודל אחר.",
 }
@@ -152,6 +152,19 @@ STATUS_MESSAGES = {
 
 # The browser loads an image by itself, so its address could carry data out of the app.
 _IMAGE = re.compile(r"!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])?")
+
+
+# Special spaces that models put between thousands.
+_SPACE = r"\u00a0\u2007-\u2009\u202f"
+
+# A comma before the decimals, after a space or a point between thousands: 29 123,626.
+_DECIMAL_COMMA = re.compile(
+    rf"(?<![\d.,])(\d{{1,3}}(?:[{_SPACE}.]\d{{3}})+),(\d+)(?!\d|[{_SPACE}.,]\d)"
+)
+
+
+# A minus that opens a number: -5.2% but not the hyphen in 10-20 or before a year in Hebrew.
+_NEGATIVE = re.compile(r"(?<![\w.,-])[-\u2212]\$?\d[\d.,]*(?<![.,])%?")
 
 
 # 2021 and order 10248 are names, not quantities. "orders_per_year" is a quantity.
@@ -181,9 +194,18 @@ def describe_error(error: Exception) -> str:
 def format_answer(text: str) -> str:
     """Make the model's text safe for Markdown and for right-to-left display."""
     text = _IMAGE.sub("(תמונה הוסרה)", text)
+    # Must come first: with only the next rule, 29 123,626 becomes 29,123,626.
+    text = _DECIMAL_COMMA.sub(lambda m: re.sub(r"\D", ",", m[1]) + "." + m[2], text)
     # A thin space between digits reverses the number in Hebrew text: 2 280 becomes 280 2.
-    text = re.sub(r"(?<=\d)[\u00a0\u2007-\u2009\u202f](?=\d{3}(?!\d))", ",", text)
+    text = re.sub(rf"(?<=\d)[{_SPACE}](?=\d{{3}}(?!\d))", ",", text)
+    # In Hebrew text the minus moves to the other side. The two signs keep the number as it is.
+    text = _NEGATIVE.sub("\u2066\\g<0>\u2069", text)
     return text.replace("$", r"\$")
+
+
+def format_date(day: str) -> str:
+    """Return 2023-10-28 as 28/10/2023."""
+    return "/".join(reversed(day.split("-")))
 
 
 def find_last_query(steps: list[dict[str, Any]]) -> tuple[str, dict[str, Any]] | None:
@@ -192,6 +214,20 @@ def find_last_query(steps: list[dict[str, Any]]) -> tuple[str, dict[str, Any]] |
         if step["tool"] == "run_select_query" and "error" not in step["result"]:
             return json.loads(step["arguments"])["sql"], step["result"]
     return None
+
+
+def find_tables(sql: str) -> list[str]:
+    """Return the tables that a query reads, from SQLite's own plan. Does not run the query."""
+    if tools.check_select_only(sql) is not None:
+        return []
+    try:
+        with closing(tools._connect()) as conn:
+            # A table and its indexes start at different pages, and the plan names the page.
+            pages = dict(conn.execute("SELECT rootpage, tbl_name FROM sqlite_master"))
+            plan = conn.execute(f"EXPLAIN {sql}").fetchall()
+    except sqlite3.Error:
+        return []
+    return sorted({pages[row[3]] for row in plan if row[1] == "OpenRead" and row[3] in pages})
 
 
 def make_unique(columns: list[str]) -> list[str]:

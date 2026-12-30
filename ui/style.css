@@ -1,0 +1,134 @@
+/* The look of the page. light-dark(a, b) is a in the light mode and b in the dark mode. */
+.stApp {
+  --sky: light-dark(#e3f1fd, #0f1d2c);      /* the page of the board */
+  --panel: light-dark(#cbe5fb, #162c42);    /* the agent's panel */
+  --page: light-dark(#ffffff, #0f1d2c);     /* the page of the conversation */
+  --tile: light-dark(#ffffff, #18293b);
+  --blue: light-dark(#8cc4f2, #1f5487);
+  --line: light-dark(#8cc4f2, #3d78ad);
+  --strong: light-dark(#2468ad, #4f97dd);
+  --green: light-dark(#a5d9b8, #2f7a55);
+  --green-soft: light-dark(#e2f4e8, #17352a);
+  --green-strong: light-dark(#2f8a5b, #6fcb98);
+  --gray-soft: light-dark(#edf1f6, #1d2b3a);
+  --muted: light-dark(#4a6884, #a9c0d6);
+}
+
+/* Hebrew runs right to left. Code, SQL, JSON and charts stay left to right. */
+.stMainBlockContainer, .stChatInput textarea, [data-testid="stPopoverBody"],
+[data-testid="stSelectboxVirtualDropdown"] { direction: rtl; text-align: right; }
+.stMarkdown, .stMarkdown :is(p, li, h1, h2, h3), .stHeading, .stHeading *,
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * { text-align: right; }
+.stCode, .stCode *, .stJson { direction: ltr; text-align: left; }
+[data-testid="stVegaLiteChart"], [data-testid="stVegaLiteChart"] * { direction: ltr; }
+.stMarkdown ul, .stMarkdown ol { padding-right: 1.5rem; padding-left: 0; }
+
+/* The board: the first screen. */
+.stApp, [data-testid="stBottom"] > div { background: var(--sky); }
+[data-testid="stHeader"] { height: 2.8rem; min-height: 0; background: var(--sky); }
+[data-testid="stStatusWidget"] { display: none; }  /* "Stop" and "Running", in English */
+.stMainBlockContainer { max-width: 76rem; padding: 3rem 2rem 1rem; }
+[data-testid="stBottomBlockContainer"] { max-width: 76rem; padding: 0.5rem 2rem 1.6rem; }
+.stChatInput > div { border-radius: 2rem; background: var(--tile); }
+.stHeading h2 { font-size: 1.75rem; padding: 0; }
+
+.st-key-top { padding-left: 1.5rem; }
+.st-key-top > * { flex: 0 0 auto; width: auto; }
+.st-key-top > :has([data-testid="stPopover"]) { margin-right: auto; }
+.st-key-top h1 { font-size: 1.1rem; font-weight: 600; padding: 0; white-space: nowrap; }
+.st-key-top button { border-radius: 2rem; }
+
+[class*="st-key-tile-"] { height: 100%; padding: 1.1rem 1.4rem; border-radius: 1.5rem; gap: 0.4rem; }
+[class*="st-key-tile-"] p { line-height: 1.5; }
+.st-key-tile-total { background: var(--blue); }
+.st-key-tile-years { background: var(--tile); }
+.st-key-tile-countries { background: var(--green-soft); }
+.st-key-tile-categories { background: var(--gray-soft); }
+.total { direction: rtl; font-size: 3.7rem; font-weight: 600; line-height: 1.1; }
+.st-key-tile-total button { margin-top: 0.6rem; border: 0; border-radius: 2rem; background: var(--tile); }
+
+.st-key-examples { direction: rtl; gap: 0.6rem; }
+.st-key-examples { gap: 0.5rem; }
+.st-key-examples button p { font-size: 0.86rem; }
+.st-key-examples button { padding: 0.25rem 0.8rem; border: 1px solid var(--line); border-radius: 2rem; background: transparent; }
+.st-key-examples button:hover { background: var(--tile); }
+
+/* The conversation: talk on the right, the agent's work on the left. */
+.stApp:has(.st-key-panel), .stApp:has(.st-key-panel) :is([data-testid="stHeader"], [data-testid="stBottom"] > div) {
+  background: var(--page);
+}
+[class*="st-key-question-"] {
+  width: fit-content; max-width: 85%; margin-top: 1rem; padding: 0.7rem 1.2rem;
+  background: #2468ad; border-radius: 1.3rem 0.3rem 1.3rem 1.3rem;
+}
+[class*="st-key-question-"] p { color: #ffffff; }
+[class*="st-key-text-"] p { font-size: 1.08rem; line-height: 1.65; }
+.wait { direction: rtl; font-size: 1.6rem; font-weight: 300; line-height: 1.5; }
+
+.path { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; direction: rtl; font-size: 0.9rem; }
+.path i { flex: 1; min-width: 1rem; max-width: 4rem; border-top: 2px dashed currentColor; opacity: 0.4; }
+.path b { font-weight: 500; padding: 0.15rem 0.75rem; border-radius: 1rem; background: var(--green-soft); }
+
+.activity { direction: rtl; }
+.activity h3 { margin: 0 0 1.3rem; padding: 0; font-size: 1.2rem; font-weight: 600; }
+.activity ol { margin: 0; padding: 0; list-style: none; }
+.activity li { position: relative; margin: 0; padding: 0 2.3rem 1.5rem 0; }
+.activity li::before {
+  content: ""; position: absolute; right: 0.5rem; top: 1.3rem; bottom: -0.2rem; width: 3px;
+  background: var(--line);
+}
+.activity li:last-child::before { display: none; }
+.activity li::after {
+  content: ""; position: absolute; right: 0; top: 0.2rem; width: 1.2rem; height: 1.2rem;
+  border-radius: 50%; background: var(--strong);
+}
+.activity b { font-weight: 500; font-size: 1.05rem; }
+.activity p { margin: 0.2rem 0 0; color: var(--muted); }
+.activity code {
+  display: block; direction: ltr; text-align: left; margin-top: 0.6rem; padding: 0.8rem 1rem;
+  max-height: 15rem; overflow: auto; white-space: pre-wrap; font-size: 0.82rem; line-height: 1.55;
+  color: inherit; background: var(--tile); border-radius: 0.9rem;
+}
+.activity li.failed::after { background: light-dark(#8795a5, #7d8ea1); }
+.activity li.now::after {
+  background: var(--tile); box-shadow: 0 0 0 4px var(--green-strong), 0 0 0 11px var(--green);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+.activity li.now code { border-right: 6px solid var(--green); }
+@keyframes pulse {
+  50% { box-shadow: 0 0 0 4px var(--green-strong), 0 0 0 16px color-mix(in srgb, var(--green) 35%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .activity li.now::after { animation: none; } }
+
+@media (min-width: 900px) {
+  .stApp:has(.st-key-panel), .stApp:has(.st-key-panel) :is([data-testid="stHeader"], [data-testid="stBottom"] > div) {
+    background: linear-gradient(90deg, var(--panel) 0 36%, var(--page) 36%);
+  }
+  .stApp:has(.st-key-panel) .stMainBlockContainer { max-width: none; padding: 3rem 2.5rem 2rem; }
+  .stApp:has(.st-key-panel) [data-testid="stBottomBlockContainer"] {
+    max-width: none; padding: 0.5rem 2.5rem 1.6rem calc(36% + 2.5rem);
+  }
+  /* The panel stays in view while the conversation scrolls. */
+  .st-key-panel { position: sticky; top: 4.5rem; max-height: calc(100vh - 6rem); overflow: auto; padding: 0.6rem 0.8rem 0 0; }
+  [data-testid="stColumn"]:has(.st-key-panel) > div { height: 100%; }
+}
+@media (max-width: 899px) {
+  /* When the answer is ready, it is more important. The steps are still in the list below it. */
+  .st-key-panel:has(.finished) { display: none; }
+  .st-key-top { padding-left: 0; gap: 0.5rem; }
+  .st-key-top > :has(.stHeading) { flex-basis: 100%; }
+  .st-key-top > :has([data-testid="stPopover"]) { margin-right: 0; }
+  .st-key-top [data-testid="stSelectbox"] { max-width: 9rem; }
+  .st-key-top button { padding: 0.25rem 0.7rem; }
+  .st-key-panel { padding: 1.2rem; border-radius: 1.4rem; background: var(--panel); }
+  .stMainBlockContainer { padding: 3rem 1rem 1rem; }
+  [data-testid="stBottomBlockContainer"] { padding: 0.5rem 1rem 1rem; }
+}
+
+/* The menu for the light or the dark mode, in Hebrew. Streamlit writes it in English only. */
+[data-testid^="stMainMenuItem-theme-"] { font-size: 0 !important; }
+[data-testid^="stMainMenuItem-theme-"]::after { font-size: 0.875rem; }
+[data-testid="stMainMenuItem-theme-System"]::after { content: "לפי המכשיר"; }
+[data-testid="stMainMenuItem-theme-Light"]::after { content: "בהיר"; }
+[data-testid="stMainMenuItem-theme-Dark"]::after { content: "כהה"; }
+[data-testid^="stMainMenuItem-"]:not([data-testid*="theme"]) { display: none; }

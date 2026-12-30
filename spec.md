@@ -61,10 +61,22 @@ Writing to the database, complex charts, multiple agents.
 ## 8. App
 The page is in Hebrew, right to left. It has:
 - A chat, and a "new conversation" button that forgets it. The model sees the last 3 questions.
+- A title and one line that say what the agent does and how to ask: write, or click a chart.
+  The page opens at the top on every screen size, with the title and the place to write in view.
+- A first screen with numbers from the database: orders per year, the leading countries and the
+  leading categories. They come from fixed queries, not from the model. A click on a bar asks the
+  agent about it. The first screen disappears after the first question.
 - 4 example questions.
+- While the agent works, a panel shows every step as it happens: the tool, the SQL and what came back.
+  It stays after the answer. On a phone it is shown only during the work.
 - For every answer: a summary sentence, a result table, the SQL that ran and a CSV download of up to
-  10,000 rows. If no query ran, the page says so.
+  10,000 rows. If no query gave a result, the page says so. A line above the table names the
+  tables that the query read.
+- In a table of up to 5 columns the first column is on the right, and quantities have bars from 0.
 - The agent's steps: each tool, its arguments and what it returned.
-- In the sidebar: the choice of model and the list of tables.
+- At the top: the choice of model, the dates of the data and the list of tables.
 - A loading sign, and a clear message in Hebrew for every failure. Never a traceback.
+  A question that was interrupted stays on the page and says so.
+- Numbers in the answer use one format, 29,123.63, also if the model wrote 29 123,63.
+- A light and a dark mode. The page follows the device, and the menu at the top changes it.
 - No images from the model's answer, because the browser would load them from another site.
