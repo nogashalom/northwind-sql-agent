@@ -141,5 +141,5 @@ def test_long_numbers_are_short_only_in_narrow_bars():
     names = [str(n) for n in range(12)]
     narrow = charts.build_bars(names, numbers, False, charts.BLUE)["transform"]
     wide = charts.build_bars(names, numbers, True, charts.GREEN)["transform"]
-    assert ".3~s" in narrow[0]["calculate"] and ".3~s" not in narrow[1]["calculate"]
-    assert ".3~s" not in wide[0]["calculate"]
+    assert ".2~s" in narrow[0]["calculate"] and ".2~s" not in narrow[1]["calculate"]
+    assert ".2~s" not in wide[0]["calculate"]

@@ -22,7 +22,6 @@ from ui import activity, charts, results
 EXAMPLES = {
     "מהן חמש המדינות עם הכי הרבה הזמנות?": ":material/public:",
     "מי חמשת הלקוחות עם הכי הרבה הכנסות ברבעון האחרון?": ":material/groups:",
-    "כמה הזמנות היו בכל שנה מ-2019 עד 2022?": ":material/calendar_month:",
     "מה היו ההכנסות בכל חודש בשנת 2022?": ":material/show_chart:",
     "כמה לקוחות יש לנו?": ":material/tag:",
     "מה שולי הרווח לכל מוצר?": ":material/percent:",
@@ -231,23 +230,29 @@ def show_answer(turn: dict[str, Any], key: str) -> None:
     st.caption(f"מודל: {turn['model']}")
 
 
-def show_top(models: list[str], started: bool) -> str:
-    """Show the title, the model and the tables in one line, and return the chosen model."""
+def show_sidebar(models: list[str]) -> str:
+    """Show the choice of model and what the database holds, and return the chosen model."""
+    with st.sidebar:
+        model = st.selectbox("מודל", models, format_func=lambda name: name.split("/")[-1])
+        period = results.load_period()
+        if period:
+            st.markdown("**תקופת הנתונים**")
+            st.caption(f"הזמנות מ-{period[0]} עד {period[1]}. ״היום״ הוא תאריך ההזמנה האחרונה.")
+        names = tools.list_tables().get("tables", [])
+        with st.expander(f"הטבלאות במסד ({len(names)})", icon=":material/database:"):
+            for name in names:
+                label = results.TABLE_LABELS.get(name)
+                st.markdown(f"{label}  \n`{name}`" if label else f"`{name}`")
+    return model
+
+
+def show_top(started: bool) -> None:
+    """Show the name of the app, and the button that starts again."""
     with st.container(key="top", horizontal=True, vertical_alignment="center"):
         st.title("סוכן המכירות", anchor=False)
         if started:
             st.button("שיחה חדשה", on_click=start_conversation, type="primary",
                       icon=":material/add_comment:")
-        with st.popover("מה יש במסד", icon=":material/database:"):
-            period = results.load_period()
-            if period:
-                st.caption(f"הזמנות מ-{period[0]} עד {period[1]}. "
-                           "״היום״ הוא תאריך ההזמנה האחרונה.")
-            for name in tools.list_tables().get("tables", []):
-                label = results.TABLE_LABELS.get(name)
-                st.markdown(f"{label} `{name}`" if label else f"`{name}`")
-        return st.selectbox("מודל", models, format_func=lambda name: name.split("/")[-1],
-                            label_visibility="collapsed", width=165)
 
 
 def show_start() -> None:
@@ -291,7 +296,8 @@ def ask_agent(question: str, model: str, wait: Any, panel: Any) -> dict[str, Any
             "seconds": max(1, round(time.monotonic() - began))}
 
 
-st.set_page_config(page_title="סוכן המכירות", page_icon="📊", layout="wide")
+st.set_page_config(page_title="סוכן המכירות", page_icon="📊", layout="wide",
+                   initial_sidebar_state=230)
 st.html(STYLE)
 if "turns" not in st.session_state:
     start_conversation()
@@ -306,7 +312,8 @@ available = results.get_models()
 if not available:
     st.error("חסרה הגדרה באפליקציה: LLM_MODELS")
     st.stop()
-chosen_model = show_top(available, started)
+chosen_model = show_sidebar(available)
+show_top(started)
 
 # The empty place removes the first screen at once. Without it, it stays on screen until the answer comes.
 start = st.empty()

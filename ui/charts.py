@@ -144,9 +144,9 @@ def build_bars(
     """Return bars that start at 0. Hovering marks a bar, and a click compares the others to it."""
     light, dark, track = colors
     form = choose_format(numbers)
-    # Twelve narrow bars have no room for 3,591,353, so it is 3.59M there and full on hovering.
+    # Twelve narrow bars have no room for 3,591,353, so it is 3.6M there and full on hovering.
     is_long = max(numbers) >= 10_000 and len(numbers) > 6
-    short = ".3~s" if is_long and not horizontal else form
+    short = ".2~s" if is_long and not horizontal else form
     largest = max(numbers) or 1
     names = {
         "field": "name", "type": "nominal", "sort": None, "title": None,

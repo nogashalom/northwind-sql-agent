@@ -61,7 +61,7 @@ Writing to the database, complex charts, multiple agents.
 ## 8. App
 The page is in Hebrew, right to left. It has:
 - A chat, and a "new conversation" button that forgets it. The model sees the last 3 questions.
-- A first screen with only a title, a place to write and 6 example questions as cards. It has no
+- A first screen with only a title, a place to write and 5 example questions as cards. It has no
   data: every number on the page comes from an answer. It disappears after the first question.
   The page opens at the top on every screen size, with the title and the place to write in view.
 - While the agent works, a panel shows every step as it happens: the tool, the SQL and what came back.
@@ -77,7 +77,7 @@ The page is in Hebrew, right to left. It has:
   - Anything else, and any result with a missing or a negative value: only the table.
 - In a table of up to 5 columns the first column is on the right, and quantities have bars from 0.
 - The agent's steps: each tool, its arguments and what it returned.
-- At the top: the choice of model, the dates of the data and the list of tables.
+- In the sidebar: the choice of model, the dates of the data and the list of tables.
 - A loading sign, and a clear message in Hebrew for every failure. Never a traceback.
   A question that was interrupted stays on the page and says so.
 - Numbers in the answer use one format, 29,123.63, also if the model wrote 29 123,63.

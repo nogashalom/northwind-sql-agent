@@ -59,7 +59,7 @@ def texts(page):
 
 
 def test_first_screen_has_examples_models_and_tables(app):
-    assert len(app.main.button) == 6
+    assert len(app.main.button) == 5
     assert app.selectbox[0].options == ["small", "large"]
     assert "Order Details" in texts(app)
     assert "28/10/2023" in texts(app)
@@ -73,7 +73,7 @@ def test_answer_shows_the_table_the_sql_and_the_steps(app, model):
     assert "יש 93 לקוחות" in texts(app)
     assert app.dataframe[0].value["customers"].tolist() == [93]
     labels = [box.proto.popover.label for box in app.get("popover")]
-    assert labels[1:] == ["הטבלה", "SQL", "הצעדים (1)"]
+    assert labels == ["הטבלה", "SQL", "הצעדים (1)"]
     assert app.code[0].value == sql
     assert len(app.get("download_button")) == 1
 
@@ -101,7 +101,7 @@ def test_table_headers_are_in_hebrew_and_not_repeated(app, model):
 
 def test_example_button_asks_its_question(app, model):
     model.replies = [reply("אין במסד עלות מוצר")]
-    app.main.button[5].click().run()
+    app.main.button[4].click().run()
     assert model.requests[0][1][-1]["content"] == "מה שולי הרווח לכל מוצר?"
     assert "לא הורצה שאילתה" in texts(app)
     assert [button.label for button in app.main.button] == ["שיחה חדשה"]
@@ -113,7 +113,7 @@ def test_second_question_continues_and_new_conversation_forgets(app, model):
     app.chat_input[0].set_value("שנייה").run()
     assert "ראשונה" in [m["content"] for m in model.requests[1][1]]
     app.main.button[0].click().run()
-    assert len(app.main.button) == 6
+    assert len(app.main.button) == 5
     app.chat_input[0].set_value("שלישית").run()
     assert "ראשונה" not in [m["content"] for m in model.requests[2][1]]
 
@@ -139,6 +139,12 @@ def chart(page):
     data = only.proto.datasets[0].data.data if only.proto.datasets else only.proto.data.data
     rows = convert_arrow_bytes_to_pandas_df(data)
     return {**spec, "bars": dict(zip(rows["name"], rows["number"]))}
+
+
+def test_model_is_chosen_in_the_sidebar(app):
+    """A requirement of the course, and so are 3 to 5 example questions."""
+    assert app.sidebar.selectbox[0].options == ["small", "large"]
+    assert 3 <= len(app.main.button) <= 5
 
 
 def test_first_screen_has_no_charts(app):
