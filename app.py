@@ -18,13 +18,12 @@ from agent.llm import LLMError, create_chat
 from agent.loop import run_agent
 from ui import activity, charts, results
 
-# Each question has an icon. The last one has no answer in the data, on purpose.
+# Each question has an icon.
 EXAMPLES = {
     "מהן חמש המדינות עם הכי הרבה הזמנות?": ":material/public:",
     "מי חמשת הלקוחות עם הכי הרבה הכנסות ברבעון האחרון?": ":material/groups:",
     "מה היו ההכנסות בכל חודש בשנת 2022?": ":material/show_chart:",
     "כמה לקוחות יש לנו?": ":material/tag:",
-    "מה שולי הרווח לכל מוצר?": ":material/percent:",
 }
 
 MAX_NARROW = 5
@@ -34,9 +33,14 @@ STYLE = Path(__file__).resolve().parent / "ui" / "style.css"
 
 
 def start_conversation() -> None:
-    """Forget the conversation: what is on screen and what the model sees."""
-    st.session_state.turns = []
-    st.session_state.history = None
+    """Open an empty conversation. It joins the list in the sidebar with its first question."""
+    st.session_state.conversation = {
+        "id": len(st.session_state.conversations), "turns": [], "history": None}
+
+
+def open_conversation(past: dict[str, Any]) -> None:
+    """Return to an earlier conversation: what is on screen and what the model sees."""
+    st.session_state.conversation = past
 
 
 def choose_example(question: str) -> None:
@@ -68,7 +72,7 @@ def answer_question(
 
     try:
         chat = create_chat(model)
-        result = run_agent(question, watch, st.session_state.history)
+        result = run_agent(question, watch, st.session_state.conversation["history"])
     except (LLMError, ValueError) as exc:
         return {"error": results.describe_error(exc), "steps": steps}
     if "error" in result:
@@ -76,7 +80,7 @@ def answer_question(
         return {"error": error, "steps": result["steps"]}
     if not result["answer"]:
         return {"error": "המודל החזיר תשובה ריקה. נסו שוב.", "steps": result["steps"]}
-    st.session_state.history = results.trim_history(result["messages"])
+    st.session_state.conversation["history"] = results.trim_history(result["messages"])
     return {"answer": result["answer"], "steps": result["steps"]}
 
 
@@ -104,14 +108,6 @@ def configure_columns(table: pd.DataFrame, columns: list[str]) -> dict[str, Any]
         else:
             config[name] = st.column_config.NumberColumn(label, format="localized")
     return config
-
-
-def show_path(sql: str) -> None:
-    """Show which tables the answer came from, between the question and the answer."""
-    names = [results.TABLE_LABELS.get(name, name) for name in results.find_tables(sql)]
-    if names:
-        tables = "".join(f"<b>{html.escape(name)}</b>" for name in names)
-        st.html(f'<div class="path">השאלה<i></i>{tables}<i></i>התשובה</div>')
 
 
 def show_chart(view: dict[str, Any], key: str) -> None:
@@ -162,9 +158,8 @@ def show_rows(result: dict[str, Any]) -> None:
         st.caption(f"מוצגות {tools.MAX_ROWS} השורות הראשונות בלבד.")
 
 
-def show_result(sql: str, result: dict[str, Any], key: str) -> bool:
+def show_result(result: dict[str, Any], key: str) -> bool:
     """Show the last query as a chart if one fits, or as a table. Return True for a chart."""
-    show_path(sql)
     if not result["rows"]:
         st.caption("השאילתה לא החזירה שורות.")
         return False
@@ -223,7 +218,7 @@ def show_answer(turn: dict[str, Any], key: str) -> None:
             st.markdown(results.format_answer(turn["answer"]))
         query = results.find_last_query(turn["steps"])
         if query:
-            has_chart = show_result(*query, key)
+            has_chart = show_result(query[1], key)
         else:
             st.caption("לא הורצה שאילתה שהחזירה תוצאה, ולכן אין טבלה לבדיקה.")
     show_details(turn, query, has_chart, key)
@@ -244,6 +239,19 @@ def show_sidebar(models: list[str]) -> str:
                 label = results.TABLE_LABELS.get(name)
                 st.markdown(f"{label}  \n`{name}`" if label else f"`{name}`")
     return model
+
+
+def show_history() -> None:
+    """List the conversations of this visit in the sidebar, the newest first."""
+    if not st.session_state.conversations:
+        return
+    with st.sidebar, st.container(key="history"):
+        st.markdown("**השיחות שלי**")
+        for past in reversed(st.session_state.conversations):
+            # The open one cannot be clicked: during the wait, a click would stop the answer.
+            st.button(results.format_answer(past["turns"][0]["question"]), key=f"past-{past['id']}",
+                      on_click=open_conversation, args=(past,), type="tertiary", width="stretch",
+                      disabled=past is st.session_state.conversation)
 
 
 def show_top(started: bool) -> None:
@@ -299,10 +307,12 @@ def ask_agent(question: str, model: str, wait: Any, panel: Any) -> dict[str, Any
 st.set_page_config(page_title="סוכן המכירות", page_icon="📊", layout="wide",
                    initial_sidebar_state=230)
 st.html(STYLE)
-if "turns" not in st.session_state:
+if "conversations" not in st.session_state:
+    st.session_state.conversations = []
     start_conversation()
 
-turns = st.session_state.turns
+conversation = st.session_state.conversation
+turns = conversation["turns"]
 new_question = st.session_state.pop("example", None)
 started = bool(turns or new_question)
 if started:
@@ -313,6 +323,12 @@ if not available:
     st.error("חסרה הגדרה באפליקציה: LLM_MODELS")
     st.stop()
 chosen_model = show_sidebar(available)
+if new_question:
+    if not turns:
+        st.session_state.conversations.append(conversation)
+    # Saved before the wait: a click on the page restarts it and loses everything else.
+    turns.append({"question": new_question, "model": chosen_model, "steps": [], "error": INTERRUPTED})
+show_history()
 show_top(started)
 
 # The empty place removes the first screen at once. Without it, it stays on screen until the answer comes.
@@ -324,18 +340,16 @@ else:
     talk, side = st.columns([1.75, 1], gap="large")
     with side, st.container(key="panel"):
         activity_place = st.empty()
-    if turns:
+    if not new_question:
         activity_place.html(render_activity(turns[-1]))
     with talk, st.container(key="talk"):
-        for index, past_turn in enumerate(turns):
-            show_question(past_turn["question"], str(index))
-            show_answer(past_turn, str(index))
+        for index, past_turn in enumerate(turns[:-1] if new_question else turns):
+            # With the conversation in the key, a choice in one chart does not move to another.
+            show_question(past_turn["question"], f"{conversation['id']}-{index}")
+            show_answer(past_turn, f"{conversation['id']}-{index}")
         if new_question:
-            number = str(len(turns))
+            number = f"{conversation['id']}-{len(turns) - 1}"
             show_question(new_question, number)
-            # Saved before the wait: a click on the page restarts it and loses everything else.
-            turns.append({"question": new_question, "model": chosen_model, "steps": [],
-                          "error": INTERRUPTED})
             wait_place = st.empty()
             turns[-1] = ask_agent(new_question, chosen_model, wait_place, activity_place)
             wait_place.empty()

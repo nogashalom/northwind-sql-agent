@@ -85,19 +85,6 @@ def test_minus_stays_on_the_left_of_the_number(text, expected):
     assert results.format_answer(text) == expected
 
 
-@pytest.mark.parametrize("sql, tables", [
-    ("SELECT COUNT(*) FROM Orders", ["Orders"]),
-    ('SELECT 1 AS Orders FROM "Order Details" JOIN Products USING (ProductID)',
-     ["Order Details", "Products"]),
-    ("WITH t AS (SELECT City FROM Customers) SELECT * FROM t", ["Customers"]),
-    (('SELECT Orders.OrderID FROM Orders JOIN "Order Details" USING (OrderID) '
-      "JOIN Customers USING (CustomerID)"), ["Customers", "Order Details", "Orders"]),
-    ("SELECT 'Orders'", []), ("SELECT nope FROM Orders", []), ("DELETE FROM Orders", []),
-])
-def test_tables_that_a_query_reads(sql, tables):
-    assert results.find_tables(sql) == tables
-
-
 def test_two_numbers_with_a_comma_between_them_stay_apart():
     assert results.format_answer("1\u202f234,5\u202f678") == "1,234,5,678"
     assert results.format_answer("1\u202f234, 5\u202f678") == "1,234, 5,678"

@@ -43,10 +43,8 @@
 .st-key-start .stHeading *, .st-key-start > [data-testid="stElementContainer"] p { text-align: center; }
 .st-key-start .stHeading h2 { font-size: 2.4rem; line-height: 1.2; }
 .st-key-start .stChatInput > div { box-shadow: 0 10px 34px rgba(36, 104, 173, 0.14); }
-/* Three cards, and two in the middle of the next row. */
-.st-key-examples { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.8rem; }
-.st-key-examples > * { grid-column: span 2; }
-.st-key-examples > :nth-child(4) { grid-column: 2 / span 2; }
+/* Two rows of two cards. */
+.st-key-examples { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.8rem; }
 .st-key-examples button {
   height: 100%; min-height: 5.2rem; padding: 0.9rem 1rem; justify-content: flex-start;
   border: 0; border-radius: 1.2rem; background: var(--tile);
@@ -78,7 +76,6 @@
 @keyframes reveal-right { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 @media (max-width: 640px) {
   .st-key-examples { grid-template-columns: 1fr; gap: 0.5rem; }
-  .st-key-examples > :nth-child(n) { grid-column: auto; }
   .st-key-examples button { min-height: 3.2rem; padding: 0.6rem 0.9rem; }
   .st-key-start { padding-top: 0.5rem; }
   .st-key-start .stHeading h2 { font-size: 1.8rem; }
@@ -91,6 +88,18 @@
   [data-testid="stSidebar"] { transform: none !important; overflow: hidden; }
 }
 
+/* Earlier conversations. A long question is cut after two lines, and the open conversation is marked. */
+.st-key-history { gap: 0.3rem; }
+.st-key-history button { justify-content: flex-start; padding: 0.45rem 0.7rem; border-radius: 0.8rem; }
+.st-key-history button > div { justify-content: flex-start; width: 100%; }
+.st-key-history button p {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  text-align: right; font-size: 0.88rem; line-height: 1.4;
+}
+.st-key-history button:hover { background: var(--gray-soft); }
+.st-key-history .stButton button:disabled { background: light-dark(#cbe5fb, #1f5487); cursor: default; }
+.st-key-history .stButton button:disabled, .st-key-history button:disabled * { color: light-dark(#15304c, #e8f1f9); opacity: 1; }
+
 /* The conversation: talk on the right, the agent's work on the left. */
 .stApp:has(.st-key-panel) :is([data-testid="stSidebar"] ~ *, [data-testid="stHeader"], [data-testid="stBottom"] > div) {
   background: var(--page);
@@ -102,10 +111,6 @@
 [class*="st-key-question-"] p { color: #ffffff; }
 [class*="st-key-text-"] p { font-size: 1.08rem; line-height: 1.65; }
 .wait { direction: rtl; font-size: 1.6rem; font-weight: 300; line-height: 1.5; }
-
-.path { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; direction: rtl; font-size: 0.9rem; }
-.path i { flex: 1; min-width: 1rem; max-width: 4rem; border-top: 2px dashed currentColor; opacity: 0.4; }
-.path b { font-weight: 500; padding: 0.15rem 0.75rem; border-radius: 1rem; background: var(--green-soft); }
 
 .activity { direction: rtl; }
 .activity h3 { margin: 0 0 1.3rem; padding: 0; font-size: 1.2rem; font-weight: 600; }
