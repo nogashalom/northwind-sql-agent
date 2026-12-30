@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from openai.types.chat import ChatCompletionMessage
+from streamlit.dataframe_util import convert_arrow_bytes_to_pandas_df
 from streamlit.runtime.scriptrunner import StopException
 from streamlit.testing.v1 import AppTest
 
@@ -71,7 +72,8 @@ def test_answer_shows_the_table_the_sql_and_the_steps(app, model):
     assert not app.exception
     assert "יש 93 לקוחות" in texts(app)
     assert app.dataframe[0].value["customers"].tolist() == [93]
-    assert [box.label for box in app.main.expander] == ["SQL שהורץ", "הצעדים של הסוכן (1)"]
+    labels = [box.proto.popover.label for box in app.get("popover")]
+    assert labels == ["הטבלה", "SQL", "הצעדים (1)"]
     assert app.code[0].value == sql
     assert len(app.get("download_button")) == 1
 
@@ -130,12 +132,63 @@ def panel(page):
     return next(item.proto.body for item in page.get("html") if "activity" in item.proto.body)
 
 
-def test_board_shows_the_data_only_before_the_first_question(app, model):
-    model.replies = [reply("א")]
-    assert "16,282" in " ".join(item.proto.body for item in app.get("html"))
-    assert len(app.get("vega_lite_chart")) == 3
-    app.chat_input[0].set_value("שאלה").run()
+def chart(page):
+    """Return the only chart on the page, as Vega-Lite."""
+    only, = page.get("vega_lite_chart")
+    spec = json.loads(only.proto.spec)
+    data = only.proto.datasets[0].data.data if only.proto.datasets else only.proto.data.data
+    rows = convert_arrow_bytes_to_pandas_df(data)
+    return {**spec, "bars": dict(zip(rows["name"], rows["number"]))}
+
+
+def test_model_is_chosen_in_the_sidebar(app):
+    """A requirement of the course, and so are 3 to 5 example questions."""
+    assert app.sidebar.selectbox[0].options == ["small", "large"]
+    assert 3 <= len(app.main.button) <= 5
+
+
+def test_first_screen_has_no_charts(app):
     assert len(app.get("vega_lite_chart")) == 0
+
+
+RANKING = "SELECT 'USA' AS Country, 5 AS orders, 2.5 AS revenue UNION ALL SELECT 'UK', 3, 9.5"
+
+
+def test_answer_is_a_chart_and_the_measure_can_be_changed(app, model):
+    model.replies = [reply(sql=RANKING), reply("תשובה")]
+    app.chat_input[0].set_value("שאלה").run()
+    assert not app.exception
+    before = chart(app)["bars"]
+    app.get("button_group")[0].set_value("הכנסות").run()
+    assert not app.exception
+    after = chart(app)["bars"]
+    assert (before, after) == ({"USA": 5, "UK": 3}, {"USA": 2.5, "UK": 9.5})
+    assert len(model.requests) == 2  # changing the chart does not ask the model again
+
+
+def test_years_are_a_line_that_can_become_bars(app, model):
+    model.replies = [reply(sql="SELECT 2021 AS year, 5 AS orders UNION ALL SELECT 2022, 7"), reply("א")]
+    app.chat_input[0].set_value("שאלה").run()
+    assert chart(app)["layer"][0]["mark"]["type"] == "area"
+    app.get("button_group")[0].set_value("עמודות").run()
+    assert not app.exception
+    assert chart(app)["layer"][0]["mark"]["type"] == "bar"
+
+
+def test_one_number_is_shown_large(app, model):
+    model.replies = [reply(sql="SELECT COUNT(*) AS customers FROM Customers"), reply("א")]
+    app.chat_input[0].set_value("שאלה").run()
+    assert any("total" in item.proto.body and "93" in item.proto.body for item in app.get("html"))
+    assert len(app.get("vega_lite_chart")) == 0
+
+
+def test_long_ranking_says_that_the_chart_is_partial(app, model):
+    sql = "SELECT ProductName, UnitPrice FROM Products ORDER BY 2 DESC LIMIT 20"
+    model.replies = [reply(sql=sql), reply("א")]
+    app.chat_input[0].set_value("שאלה").run()
+    assert len(chart(app)["bars"]) == 12
+    assert len(app.dataframe[0].value) == 20
+    assert "12 השורות הראשונות" in texts(app)
 
 
 def test_first_screen_opens_at_the_top(app, model):
@@ -150,8 +203,8 @@ def test_first_screen_opens_at_the_top(app, model):
 
 
 def test_first_screen_says_how_to_ask(app):
-    """A new visitor has to know that there are two ways: to write, or to click a chart."""
-    assert "כתבו לי שאלה" in texts(app) and "לחצו על עמודה" in texts(app)
+    """A new visitor has to know that there are two ways: to write, or to choose a question."""
+    assert "כתבו לי שאלה" in texts(app) and "התחילו מאחת השאלות" in texts(app)
 
 
 def test_panel_shows_what_the_agent_did(app, model):

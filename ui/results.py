@@ -144,7 +144,7 @@ COLUMN_LABELS = {
 
 STATUS_MESSAGES = {
     401: "המפתח של ספק המודל לא תקין. צריך לבדוק את ההגדרה LLM_API_KEY.",
-    404: "המודל שנבחר לא נמצא אצל הספק. אפשר לבחור מודל אחר למעלה.",
+    404: "המודל שנבחר לא נמצא אצל הספק. אפשר לבחור מודל אחר בסרגל הצד.",
     413: "השיחה ארוכה מדי עבור המודל. לחצו על ״שיחה חדשה״ ושאלו שוב.",
     429: "הגענו למגבלת השימוש של ספק המודל. חכו דקה ונסו שוב, או בחרו מודל אחר.",
 }
@@ -206,6 +206,15 @@ def format_answer(text: str) -> str:
 def format_date(day: str) -> str:
     """Return 2023-10-28 as 28/10/2023."""
     return "/".join(reversed(day.split("-")))
+
+
+def load_period() -> tuple[str, str] | None:
+    """Return the first and the last order date in the database."""
+    result = tools.run_select_query("SELECT MIN(date(OrderDate)), MAX(date(OrderDate)) FROM Orders")
+    if "error" in result:
+        return None
+    first, last = result["rows"][0]
+    return format_date(first), format_date(last)
 
 
 def find_last_query(steps: list[dict[str, Any]]) -> tuple[str, dict[str, Any]] | None:

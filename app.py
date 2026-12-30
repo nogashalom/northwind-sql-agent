@@ -16,19 +16,19 @@ import streamlit as st
 from agent import tools
 from agent.llm import LLMError, create_chat
 from agent.loop import run_agent
-from ui import activity, board, results
+from ui import activity, charts, results
 
 # Each question has an icon. The last one has no answer in the data, on purpose.
 EXAMPLES = {
     "מהן חמש המדינות עם הכי הרבה הזמנות?": ":material/public:",
     "מי חמשת הלקוחות עם הכי הרבה הכנסות ברבעון האחרון?": ":material/groups:",
-    "כמה הזמנות היו בכל שנה מ-2019 עד 2022?": ":material/calendar_month:",
+    "מה היו ההכנסות בכל חודש בשנת 2022?": ":material/show_chart:",
+    "כמה לקוחות יש לנו?": ":material/tag:",
     "מה שולי הרווח לכל מוצר?": ":material/percent:",
 }
 
 MAX_NARROW = 5
 PLACEHOLDER = "כתבו שאלה, למשל: מה היו ההכנסות בשנת 2022?"
-TOTAL_QUESTION = "מי חמשת הלקוחות עם הכי הרבה הזמנות?"
 INTERRUPTED = "השאלה הופסקה לפני שהגיעה תשובה. אפשר לשאול שוב."
 STYLE = Path(__file__).resolve().parent / "ui" / "style.css"
 
@@ -47,13 +47,6 @@ def choose_example(question: str) -> None:
 def choose_first() -> None:
     """Remember the question that was written on the first screen."""
     choose_example(st.session_state["first-question"])
-
-
-def choose_bar(chart: str) -> None:
-    """Turn a click on a bar into a question to the agent."""
-    question = board.make_question(chart, st.session_state[f"chart-{chart}"].selection)
-    if question:
-        choose_example(question)
 
 
 def answer_question(
@@ -85,12 +78,6 @@ def answer_question(
         return {"error": "המודל החזיר תשובה ריקה. נסו שוב.", "steps": result["steps"]}
     st.session_state.history = results.trim_history(result["messages"])
     return {"answer": result["answer"], "steps": result["steps"]}
-
-
-@st.cache_data(show_spinner=False)
-def load_board() -> tuple[dict[str, Any], dict[str, list[dict[str, Any]]]]:
-    """Return the numbers of the first screen. Cached, because the database never changes."""
-    return board.load_totals(), {chart: board.load_rows(chart) for chart in board.CHARTS}
 
 
 @st.cache_data(show_spinner=False, max_entries=50)
@@ -127,39 +114,97 @@ def show_path(sql: str) -> None:
         st.html(f'<div class="path">השאלה<i></i>{tables}<i></i>התשובה</div>')
 
 
-def show_table(sql: str, result: dict[str, Any], key: str) -> None:
-    """Show the rows of the last query, the CSV button and the SQL."""
+def show_chart(view: dict[str, Any], key: str) -> None:
+    """Show the result as a chart. Changing the view or the measure does not ask the agent again."""
+    titles, numbers = view["labels"], view["measures"]
+    if view["kind"] == "number":
+        with st.container(key=f"number-{key}"):
+            if titles[0]:
+                st.markdown(f"**{results.format_answer(titles[0])}**")
+            for name, column in zip(numbers, st.columns(len(numbers))):
+                value = html.escape(charts.format_number(numbers[name][0]))
+                column.html(f'<div class="total"><bdi>{value}</bdi></div>')
+                column.markdown(results.format_answer(name))
+        return
+    over_time = view["kind"] == "time"
+    with st.container(key=f"{view['kind']}-{key}"):
+        with st.container(key=f"choices-{key}", horizontal=True):
+            measure = st.segmented_control(
+                "מה להציג", list(numbers), default=next(iter(numbers)), required=True,
+                key=f"measure-{key}", label_visibility="collapsed",
+            ) if len(numbers) > 1 else next(iter(numbers))
+            form = st.segmented_control(
+                "צורת הגרף", ["קו", "עמודות"], default="קו", required=True,
+                key=f"form-{key}", label_visibility="collapsed",
+            ) if over_time and len(titles) <= charts.MAX_BARS else "קו"
+        st.markdown(f"**{results.format_answer(measure)} לפי {results.format_answer(view['title'])}**")
+        values = numbers[measure]
+        if over_time and form == "קו":
+            spec = charts.build_line(titles, values)
+        else:
+            colors = charts.BLUE if over_time else charts.GREEN
+            spec = charts.build_bars(titles[:charts.MAX_BARS], values[:charts.MAX_BARS],
+                                     horizontal=not over_time, colors=colors)
+            st.caption("לחצו על עמודה כדי להשוות אליה את האחרות. לחיצה נוספת מבטלת.")
+        st.vega_lite_chart(spec=spec, key=f"chart-{key}-{form}")
+        if not over_time and len(titles) > charts.MAX_BARS:
+            st.caption(f"בגרף מופיעות {charts.MAX_BARS} השורות הראשונות. הכול מופיע בטבלה.")
+
+
+def show_rows(result: dict[str, Any]) -> None:
+    """Show the rows of a result as a table."""
+    table = pd.DataFrame(result["rows"], columns=results.make_unique(result["columns"]))
+    config = configure_columns(table, result["columns"])
+    # The first column goes on the right. A wide table keeps its order, because it scrolls.
+    order = list(table.columns)[::-1] if len(table.columns) <= MAX_NARROW else None
+    st.dataframe(table, hide_index=True, column_config=config, column_order=order)
+    if result["truncated"]:
+        st.caption(f"מוצגות {tools.MAX_ROWS} השורות הראשונות בלבד.")
+
+
+def show_result(sql: str, result: dict[str, Any], key: str) -> bool:
+    """Show the last query as a chart if one fits, or as a table. Return True for a chart."""
     show_path(sql)
-    if result["rows"]:
-        table = pd.DataFrame(result["rows"], columns=results.make_unique(result["columns"]))
-        config = configure_columns(table, result["columns"])
-        # The first column goes on the right. A wide table keeps its order, because it scrolls.
-        order = list(table.columns)[::-1] if len(table.columns) <= MAX_NARROW else None
-        st.dataframe(table, hide_index=True, column_config=config, column_order=order)
-        if result["truncated"]:
-            st.caption(f"מוצגות {tools.MAX_ROWS} השורות הראשונות בלבד.")
-        export = load_csv(sql)
-        if "csv" in export:
-            st.download_button(
-                "הורדת התוצאה כ-CSV", export["csv"], "result.csv", "text/csv",
-                key=f"csv-{key}", icon=":material/download:",
-            )
-            if export["truncated"]:
-                st.caption(f"הקובץ כולל את {results.MAX_CSV_ROWS:,} השורות הראשונות.")
-    else:
+    if not result["rows"]:
         st.caption("השאילתה לא החזירה שורות.")
-    with st.expander("SQL שהורץ", icon=":material/code:"):
-        st.code(sql, language="sql")
+        return False
+    view = charts.plan_view(result["columns"], result["rows"])
+    if view is None:
+        show_rows(result)
+        return False
+    show_chart(view, key)
+    return True
 
 
 def show_steps(steps: list[dict[str, Any]]) -> None:
     """Show every tool the agent used, with its arguments and what it returned."""
-    with st.expander(f"הצעדים של הסוכן ({len(steps)})", icon=":material/route:"):
-        for number, step in enumerate(steps, start=1):
-            failed = "error" in step["result"]
-            st.markdown(f"**{number}.** `{step['tool']}` {'❌ נכשל' if failed else '✅'}")
-            st.code(step["arguments"], language="json", wrap_lines=True)
-            st.json(step["result"], expanded=failed)
+    for number, step in enumerate(steps, start=1):
+        failed = "error" in step["result"]
+        st.markdown(f"**{number}.** `{step['tool']}` {'❌ נכשל' if failed else '✅'}")
+        st.code(step["arguments"], language="json", wrap_lines=True)
+        st.json(step["result"], expanded=failed)
+
+
+def show_details(turn: dict[str, Any], query: Any, has_chart: bool, key: str) -> None:
+    """Show one line of buttons that open what the answer is based on."""
+    with st.container(key=f"details-{key}", horizontal=True):
+        if has_chart:
+            with st.popover("הטבלה", icon=":material/table:"):
+                show_rows(query[1])
+        if query:
+            with st.popover("SQL", icon=":material/code:"):
+                st.code(query[0], language="sql")
+        if turn["steps"]:
+            with st.popover(f"הצעדים ({len(turn['steps'])})", icon=":material/route:"):
+                show_steps(turn["steps"])
+        export = load_csv(query[0]) if query and query[1]["rows"] else {}
+        if "csv" in export:
+            st.download_button(
+                "הורדת CSV", export["csv"], "result.csv", "text/csv",
+                key=f"csv-{key}", icon=":material/download:",
+            )
+    if export.get("truncated"):
+        st.caption(f"הקובץ כולל את {results.MAX_CSV_ROWS:,} השורות הראשונות.")
 
 
 def show_question(question: str, key: str) -> None:
@@ -170,6 +215,7 @@ def show_question(question: str, key: str) -> None:
 
 def show_answer(turn: dict[str, Any], key: str) -> None:
     """Show the answer or the error, with everything that belongs to it."""
+    query, has_chart = None, False
     if "error" in turn:
         st.error(turn["error"], icon=":material/error:")
     else:
@@ -177,70 +223,53 @@ def show_answer(turn: dict[str, Any], key: str) -> None:
             st.markdown(results.format_answer(turn["answer"]))
         query = results.find_last_query(turn["steps"])
         if query:
-            show_table(*query, key)
+            has_chart = show_result(*query, key)
         else:
             st.caption("לא הורצה שאילתה שהחזירה תוצאה, ולכן אין טבלה לבדיקה.")
-    if turn["steps"]:
-        show_steps(turn["steps"])
+    show_details(turn, query, has_chart, key)
     st.caption(f"מודל: {turn['model']}")
 
 
-def show_top(models: list[str], totals: dict[str, Any], started: bool) -> str:
-    """Show the title, the model and the tables in one line, and return the chosen model."""
+def show_sidebar(models: list[str]) -> str:
+    """Show the choice of model and what the database holds, and return the chosen model."""
+    with st.sidebar:
+        model = st.selectbox("מודל", models, format_func=lambda name: name.split("/")[-1])
+        period = results.load_period()
+        if period:
+            st.markdown("**תקופת הנתונים**")
+            st.caption(f"הזמנות מ-{period[0]} עד {period[1]}. ״היום״ הוא תאריך ההזמנה האחרונה.")
+        names = tools.list_tables().get("tables", [])
+        with st.expander(f"הטבלאות במסד ({len(names)})", icon=":material/database:"):
+            for name in names:
+                label = results.TABLE_LABELS.get(name)
+                st.markdown(f"{label}  \n`{name}`" if label else f"`{name}`")
+    return model
+
+
+def show_top(started: bool) -> None:
+    """Show the name of the app, and the button that starts again."""
     with st.container(key="top", horizontal=True, vertical_alignment="center"):
         st.title("סוכן המכירות", anchor=False)
         if started:
             st.button("שיחה חדשה", on_click=start_conversation, type="primary",
                       icon=":material/add_comment:")
-        with st.popover("מה יש במסד", icon=":material/database:"):
-            if totals:
-                st.caption(f"הזמנות מ-{totals['first']} עד {totals['last']}. "
-                           "״היום״ הוא תאריך ההזמנה האחרונה.")
-            for name in tools.list_tables().get("tables", []):
-                label = results.TABLE_LABELS.get(name)
-                st.markdown(f"{label} `{name}`" if label else f"`{name}`")
-        return st.selectbox("מודל", models, format_func=lambda name: name.split("/")[-1],
-                            label_visibility="collapsed", width=165)
 
 
-def show_chart(chart: str, rows: list[dict[str, Any]]) -> None:
-    """Show one chart of the board. A click on a bar asks the agent about it."""
-    with st.container(key=f"tile-{chart}"):
-        st.markdown(f"**{board.CHARTS[chart]['title']}**")
-        if rows:
-            st.vega_lite_chart(
-                spec=board.build_chart(chart, rows), key=f"chart-{chart}",
-                on_select=lambda: choose_bar(chart), selection_mode="pick")
-
-
-def show_board(totals: dict[str, Any], charts: dict[str, list[dict[str, Any]]]) -> None:
-    """Show the first screen: numbers from the database, and example questions."""
-    st.header("מה תרצו לדעת על המכירות?", anchor=False)
-    st.markdown("אני קורא את נתוני ההזמנות, הלקוחות והמוצרים, ועונה לכם בעברית. "
-                "כתבו לי שאלה, או לחצו על עמודה בגרף, ותראו גם איך הגעתי לתשובה.")
-    # Inside a container. An input at the bottom of the window makes Streamlit scroll down, and
-    # on a small screen the page would open without its title.
-    with st.container(key="first"):
-        st.chat_input(PLACEHOLDER, key="first-question", on_submit=choose_first)
-    # The first column is on the right.
-    number, years = st.columns([1, 1.9])
-    with number, st.container(key="tile-total"):
-        if totals:
-            st.markdown(f"**הזמנות מאז {totals['first'][-4:]}**")
-            st.html(f'<div class="total">{totals["orders"]:,}</div>')
-            st.markdown(f"מ-{totals['customers']} לקוחות. ההזמנה האחרונה: {totals['last']}")
-        st.button(TOTAL_QUESTION, on_click=choose_example, args=(TOTAL_QUESTION,),
-                  icon=":material/arrow_back:")
-    with years:
-        show_chart("years", charts["years"])
-    countries, categories = st.columns(2)
-    with countries:
-        show_chart("countries", charts["countries"])
-    with categories:
-        show_chart("categories", charts["categories"])
-    with st.container(key="examples", horizontal=True):
-        for example, icon in EXAMPLES.items():
-            st.button(example, icon=icon, on_click=choose_example, args=(example,))
+def show_start() -> None:
+    """Show the first screen: only a place to write, and example questions."""
+    with st.container(key="start"):
+        st.header("מה תרצו לדעת על המכירות?", anchor=False)
+        st.markdown("כתבו לי שאלה בעברית. אבדוק בנתוני ההזמנות, הלקוחות והמוצרים, "
+                    "ואחזור עם תשובה, גרף והדרך שבה הגעתי אליה.")
+        # Inside a container. An input at the bottom of the window makes Streamlit scroll down,
+        # and on a small screen the page would open without its title.
+        with st.container(key="first"):
+            st.chat_input(PLACEHOLDER, key="first-question", on_submit=choose_first)
+        st.markdown("או התחילו מאחת השאלות האלה:")
+        with st.container(key="examples"):
+            for example, icon in EXAMPLES.items():
+                st.button(example, icon=icon, on_click=choose_example, args=(example,),
+                          width="stretch")
 
 
 def render_activity(turn: dict[str, Any]) -> str:
@@ -267,7 +296,8 @@ def ask_agent(question: str, model: str, wait: Any, panel: Any) -> dict[str, Any
             "seconds": max(1, round(time.monotonic() - began))}
 
 
-st.set_page_config(page_title="סוכן המכירות", page_icon="📊", layout="wide")
+st.set_page_config(page_title="סוכן המכירות", page_icon="📊", layout="wide",
+                   initial_sidebar_state=230)
 st.html(STYLE)
 if "turns" not in st.session_state:
     start_conversation()
@@ -282,14 +312,14 @@ available = results.get_models()
 if not available:
     st.error("חסרה הגדרה באפליקציה: LLM_MODELS")
     st.stop()
-all_totals, all_charts = load_board()
-chosen_model = show_top(available, all_totals, started)
+chosen_model = show_sidebar(available)
+show_top(started)
 
-# The empty place removes the board at once. Without it, it stays on screen until the answer comes.
+# The empty place removes the first screen at once. Without it, it stays on screen until the answer comes.
 start = st.empty()
 if not started:
     with start.container():
-        show_board(all_totals, all_charts)
+        show_start()
 else:
     talk, side = st.columns([1.75, 1], gap="large")
     with side, st.container(key="panel"):
