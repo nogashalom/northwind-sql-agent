@@ -114,6 +114,16 @@ def test_line_starts_at_zero_and_keeps_the_values():
     assert [row["number"] for row in spec["data"]["values"]] == [1362, 1376]
 
 
+@pytest.mark.parametrize("numbers, form", [
+    ([1362, 1420], ",.2~f"),  # with "," alone, the axis showed 1.5e+3 and not 1,500
+    ([1.2, 2.4], ",.2~f"),
+    ([2_610_000, 3_720_000], ",.2~s"),
+])
+def test_axis_of_the_line_is_readable(numbers, form):
+    spec = charts.build_line(["2021", "2022"], numbers)
+    assert spec["layer"][0]["encoding"]["y"]["axis"]["format"] == form
+
+
 @pytest.mark.parametrize("number, text", [
     (93, "93"), (16282, "16,282"), (29123.62657, "29,123.63"), (5.0, "5"), (-1.5, "-1.50")])
 def test_number_is_written_in_full(number, text):

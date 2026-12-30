@@ -213,7 +213,7 @@ def build_line(labels: list[str], numbers: list[float]) -> dict[str, Any]:
     y = {"field": "number", "type": "quantitative", "title": None,
          "scale": {"zero": True, "nice": True},
          "axis": {"domain": False, "ticks": False, "tickCount": 4, "labelFontSize": 12,
-                  "gridOpacity": 0.35, "format": ",.2~s" if max(numbers) >= 1_000_000 else ","}}
+                  "gridOpacity": 0.35, "format": ",.2~s" if max(numbers) >= 1_000_000 else ",.2~f"}}
     near = {"param": "near", "empty": False}
     return {
         "height": 210,
