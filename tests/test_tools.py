@@ -64,6 +64,23 @@ def test_check_rejects_everything_else(sql):
     assert reason and "not implemented" not in reason
 
 
+# The expected results in the next two tests were decided by a person, from the rule in spec.md:
+# only a single SELECT statement runs.
+@pytest.mark.parametrize("sql, reason", [
+    ("SELECT 1; SELECT 2", "without ; in the middle"),  # The ; ends the first query, so there are two
+    ("CREATE TABLE test (id)", "Start with SELECT"),  # Changes the database
+    ("PRAGMA table_info(Orders)", "Start with SELECT"),  # Some PRAGMA commands change settings
+])
+def test_only_one_select_is_allowed(sql, reason):
+    assert reason in tools.run_select_query(sql)["error"]
+
+
+def test_command_hidden_in_a_table_name_is_rejected():
+    result = tools.describe_table('Orders"; DROP TABLE Orders; --')
+    assert "Call list_tables" in result["error"]
+    assert tools.describe_table("Orders")["row_count"] == 16282
+
+
 def test_rows_are_capped():
     result = tools.run_select_query("SELECT OrderID FROM Orders")
     assert len(result.get("rows", [])) == 50 and result["truncated"] is True

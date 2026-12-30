@@ -35,5 +35,16 @@ The model is called through an OpenAI-compatible API. The UI is Streamlit.
 - Don't: commit to main. Work on a branch and open a Pull Request.
 - Don't: change tool behavior without updating spec.md in the same commit.
 
+## Security
+- Read secrets only from environment variables or Streamlit Secrets. Never write a key in code, in
+  a test or in a saved result.
+- SQL: pass values as query parameters. A table name cannot be a parameter, so accept only names
+  that list_tables returns.
+- Never use eval or exec. Never call subprocess with shell=True.
+- Text from the database is untrusted. The agent must not get a tool that sends data out.
+- Before a new dependency, name the package and its PyPI page.
+- `ruff check --extend-select S` reports possible problems. A person reads each one.
+
 ## Testing
-Every new function gets a test. Run `python -m pytest` before finishing.
+Every new function gets a test. A person decides the expected result. To check a new test, turn the
+protection off and see that it fails. Run `python -m pytest` before finishing.
