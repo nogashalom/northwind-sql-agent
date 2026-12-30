@@ -59,7 +59,7 @@ def texts(page):
 
 
 def test_first_screen_has_examples_models_and_tables(app):
-    assert len(app.main.button) == 5
+    assert len(app.main.button) == 4
     assert app.selectbox[0].options == ["small", "large"]
     assert "Order Details" in texts(app)
     assert "28/10/2023" in texts(app)
@@ -100,9 +100,9 @@ def test_table_headers_are_in_hebrew_and_not_repeated(app, model):
 
 
 def test_example_button_asks_its_question(app, model):
-    model.replies = [reply("אין במסד עלות מוצר")]
-    app.main.button[4].click().run()
-    assert model.requests[0][1][-1]["content"] == "מה שולי הרווח לכל מוצר?"
+    model.replies = [reply("תשובה")]
+    app.main.button[3].click().run()
+    assert model.requests[0][1][-1]["content"] == "כמה לקוחות יש לנו?"
     assert "לא הורצה שאילתה" in texts(app)
     assert [button.label for button in app.main.button] == ["שיחה חדשה"]
 
@@ -113,9 +113,54 @@ def test_second_question_continues_and_new_conversation_forgets(app, model):
     app.chat_input[0].set_value("שנייה").run()
     assert "ראשונה" in [m["content"] for m in model.requests[1][1]]
     app.main.button[0].click().run()
-    assert len(app.main.button) == 5
+    assert len(app.main.button) == 4
     app.chat_input[0].set_value("שלישית").run()
     assert "ראשונה" not in [m["content"] for m in model.requests[2][1]]
+
+
+def past(page):
+    """Return the buttons of the conversations in the sidebar."""
+    return [button for button in page.sidebar.button if button.key.startswith("past-")]
+
+
+def test_earlier_conversation_can_be_opened_and_continued(app, model):
+    assert past(app) == []
+    model.replies = [reply("תשובה א"), reply("תשובה ב"), reply("תשובה ג")]
+    app.chat_input[0].set_value("ראשונה").run()
+    app.main.button[0].click().run()
+    app.chat_input[0].set_value("שנייה").run()
+    assert [(button.label, button.disabled) for button in past(app)] == [("שנייה", True), ("ראשונה", False)]
+    past(app)[1].click().run()
+    assert not app.exception
+    assert "תשובה א" in texts(app) and "תשובה ב" not in texts(app)
+    assert len(model.requests) == 2  # opening a conversation does not ask the model again
+    app.chat_input[0].set_value("המשך").run()
+    asked = [m["content"] for m in model.requests[2][1] if m["role"] == "user"]
+    assert asked == ["ראשונה", "המשך"]
+    assert [button.label for button in past(app)] == ["שנייה", "ראשונה"]
+
+
+def test_choice_in_a_chart_does_not_move_to_another_conversation(app, model):
+    other = "SELECT 'USA' AS Country, 5 AS customers, 2 AS revenue UNION ALL SELECT 'UK', 3, 9"
+    model.replies = [reply(sql=RANKING), reply("א"), reply(sql=other), reply("ב")]
+    app.chat_input[0].set_value("ראשונה").run()
+    app.main.button[0].click().run()
+    app.chat_input[0].set_value("שנייה").run()
+    app.get("button_group")[0].set_value("הכנסות").run()
+    past(app)[1].click().run()
+    assert not app.exception
+    assert chart(app)["bars"] == {"USA": 5, "UK": 3}
+
+
+def test_interrupted_question_stays_in_its_conversation(app, model):
+    model.replies = [reply("א"), StopException()]
+    app.chat_input[0].set_value("ראשונה").run()
+    app.main.button[0].click().run()
+    app.chat_input[0].set_value("נקטעה").run()
+    past(app)[1].click().run()
+    assert "ראשונה" in texts(app) and len(app.error) == 0
+    past(app)[0].click().run()
+    assert "הופסקה" in app.error[0].value
 
 
 def test_first_column_is_on_the_right_only_in_a_narrow_table(app, model):

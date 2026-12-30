@@ -225,20 +225,6 @@ def find_last_query(steps: list[dict[str, Any]]) -> tuple[str, dict[str, Any]] |
     return None
 
 
-def find_tables(sql: str) -> list[str]:
-    """Return the tables that a query reads, from SQLite's own plan. Does not run the query."""
-    if tools.check_select_only(sql) is not None:
-        return []
-    try:
-        with closing(tools._connect()) as conn:
-            # A table and its indexes start at different pages, and the plan names the page.
-            pages = dict(conn.execute("SELECT rootpage, tbl_name FROM sqlite_master"))
-            plan = conn.execute(f"EXPLAIN {sql}").fetchall()
-    except sqlite3.Error:
-        return []
-    return sorted({pages[row[3]] for row in plan if row[1] == "OpenRead" and row[3] in pages})
-
-
 def make_unique(columns: list[str]) -> list[str]:
     """Number repeated column names, because a table on screen needs unique names."""
     unique: list[str] = []
