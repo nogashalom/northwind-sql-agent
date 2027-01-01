@@ -42,7 +42,7 @@ code,pre{font-family:Consolas,"DejaVu Sans Mono",monospace;font-size:.9rem;direc
 pre{margin:2px 0;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
 .note{color:var(--soft);font-size:.96rem;margin-top:14px}
 .empty{border:1px solid var(--line);background:#f8f9fb;padding:28px;color:var(--soft);display:grid;place-content:center;text-align:center;min-height:200px}
-.video .empty{aspect-ratio:16/9;min-height:0}
+.video iframe{display:block;width:100%;aspect-ratio:16/9;border:1px solid var(--line)}
 .empty p{margin:0}
 dl{margin:18px 0 20px;display:grid;grid-template-columns:auto minmax(0,1fr);border-bottom:1px solid var(--line)}
 dt,dd{padding-block:10px;border-top:1px solid var(--line);margin:0}
@@ -98,7 +98,8 @@ WHERE CustomerID = 'SAVEA'</pre></div></div>
 
 <section class="video"><div class="wrap">
   <h2>סרטון הדגמה</h2>
-  <div class="empty"><p>הסרטון יתווסף כאן (3 עד 5 דקות)</p></div>
+  <iframe src="https://www.youtube-nocookie.com/embed/VFNmbhh5dD8" title="סרטון הדגמה של סוכן ה־SQL" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" loading="lazy"></iframe>
+  <p class="note">הסרטון צולם עם המודל <bdi>GPT-OSS 20B</bdi>. אם הוא לא מתנגן כאן, <a href="https://youtu.be/VFNmbhh5dD8">אפשר לצפות בו ב־YouTube</a>.</p>
 </div></section>
 
 <section><div class="wrap">
