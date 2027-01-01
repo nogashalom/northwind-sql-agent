@@ -6,6 +6,8 @@ It reads the Northwind database schema, writes a SELECT query, runs it, and expl
 **Try it:** https://northwind-sales-agent.streamlit.app/
 (The page is in Hebrew. If nobody used the app for a while, it can take a minute to wake up.)
 
+**Project page:** https://nogashalom.github.io/northwind-sql-agent/
+
 ## Install
 
 ```
